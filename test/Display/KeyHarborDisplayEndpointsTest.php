@@ -30,7 +30,6 @@ use Base3\CoreFoundation\LinkTarget\Api\ILinkTargetService;
 use Base3\CoreFoundation\Logger\Api\ILogger;
 use Base3\CoreFoundation\Usermanager\User;
 use Base3\CredentialFoundation\Api\ICredentialServiceProvider;
-use Base3\CredentialFoundation\Api\IEncryptionTargetProvider;
 use Base3\KeyHarbor\Display\EncryptionProfilesDisplay;
 use Base3\KeyHarbor\Display\KeyHarborAdminDisplay;
 use Base3\KeyHarbor\Display\KeyHarborServiceAdminDisplay;
@@ -44,7 +43,6 @@ use Base3\KeyHarbor\SettingsTab\EncryptionprofilesSettingsTab;
 use Base3\KeyHarbor\SettingsTab\KeyharboradminSettingsTab;
 use Base3\KeyHarbor\SettingsTab\KeyharborserviceadminSettingsTab;
 use Base3\KeyHarbor\SettingsTab\KeymanagementSettingsTab;
-use Base3\KeyHarbor\Test\Service\EncryptionExampleTargetProvider;
 use Base3\KeyHarbor\Test\Service\EncryptionTestClassMap;
 use Base3\KeyHarbor\Test\Service\EncryptionTestSettingsStore;
 use Base3\KeyHarbor\Test\Service\ManagementTestProvider;
@@ -68,6 +66,25 @@ final class KeyHarborDisplayEndpointsTest extends TestCase {
 		self::assertArrayNotHasKey('secret_hash', $body['credentials'][0]);
 		self::assertArrayNotHasKey('token', $body['credentials'][0]);
 		self::assertCount(2, $body['services']);
+	}
+
+	public function testPersonalGridPagesOnlyOwnedUserCredentialsEvenWithInjectedScope(): void {
+		[, $repository, $management] = $this->context('user', []);
+		foreach (['Gamma', 'Alpha', 'Beta'] as $label) {
+			$management->createForCurrentUser($label, '', '', null, ['example:read']);
+		}
+		$management->createForService('technical', 'Aardvark', '', 'en', null, ['example:read' => ['getEntries']]);
+		[, , $foreignManagement] = $this->context('user', [], repository: $repository, userId: 99);
+		$foreignManagement->createForCurrentUser('Aardvark foreign owner', '', '', null, ['example:read']);
+		$query = ['mode' => 'list', 'page' => 2, 'pageSize' => 1, 'sort' => 'label', 'direction' => 'asc', 'status' => 'active', 'search' => 'a', 'owner_user_id' => '999', 'serviceOnly' => true];
+		[$display] = $this->context('user', $query, repository: $repository, adminAllowed: false);
+		$body = $this->json($display);
+		self::assertTrue($body['ok']);
+		self::assertSame(3, $body['total']);
+		self::assertSame(['Beta'], array_column($body['credentials'], 'label'));
+		self::assertFalse($body['profile']['admin']);
+		self::assertArrayNotHasKey('token', $body['credentials'][0]);
+		self::assertArrayNotHasKey('secret_hash', $body['credentials'][0]);
 	}
 
 	public function testUserCreateReturnsTokenOnlyInOneTimeResponse(): void {
@@ -178,6 +195,29 @@ final class KeyHarborDisplayEndpointsTest extends TestCase {
 		self::assertSame('service', $body['credentials'][0]['subject_type']);
 	}
 
+	public function testAdminGridPagesFilterAndSortBeforePagination(): void {
+		[, $repository, $management] = $this->context('admin', []);
+		$management->createForCurrentUser('User credential', '', '', null, ['example:read']);
+		foreach (['Gamma', 'Alpha', 'Beta'] as $label) {
+			$management->createForService(strtolower($label), $label, '', 'en', null, ['example:read' => ['getEntries']]);
+		}
+		$query = ['mode' => 'list', 'page' => 2, 'pageSize' => 1, 'sort' => 'label', 'direction' => 'asc', 'status' => 'active', 'search' => 'a'];
+		[$servicePage] = $this->context('service_admin', $query, repository: $repository);
+		$body = $this->json($servicePage);
+		self::assertTrue($body['ok']);
+		self::assertSame(3, $body['total']);
+		self::assertSame(['Beta'], array_column($body['credentials'], 'label'));
+		self::assertArrayNotHasKey('secret_hash', $body['credentials'][0]);
+		[$allPage] = $this->context('admin', array_replace($query, ['search' => '']), repository: $repository);
+		$body = $this->json($allPage);
+		self::assertSame(4, $body['total']);
+		self::assertSame(['Beta'], array_column($body['credentials'], 'label'));
+		[$denied] = $this->context('service_admin', $query, adminAllowed: false, repository: $repository);
+		self::assertSame('access_denied', $this->json($denied)['error_code']);
+		[$invalid] = $this->context('admin', array_replace($query, ['page' => -1]), repository: $repository);
+		self::assertSame('invalid_input', $this->json($invalid)['error_code']);
+	}
+
 	public function testAdminCanCreateTechnicalCredentialViaJson(): void {
 		[$display, $repository] = $this->context('admin', [
 			'mode' => 'create_service', 'subject_id' => 'contourz', 'label' => 'Integration',
@@ -253,19 +293,29 @@ final class KeyHarborDisplayEndpointsTest extends TestCase {
 		}
 	}
 
-	public function testEncryptionListReturnsProfileMethodsTargetsAndAssignments(): void {
+	public function testEncryptionListReturnsProfileMethodsAndTotal(): void {
 		[$display, $repository, $management, $encryption] = $this->context('encryption', ['mode' => 'list']);
 		$encryption->saveProfileForAdmin([
 			'id' => 'profile-a', 'label' => 'Example', 'method' => 'test-method',
 			'key_id' => 'key-a', 'keys' => [['id' => 'key-a', 'mode' => 'env', 'name' => 'SECRET']]
 		]);
-		$encryption->assignForAdmin('example:store', 'profile-a');
 		$body = $this->json($display);
 		self::assertTrue($body['ok']);
 		self::assertSame(['test-method'], $body['methods']);
 		self::assertSame('profile-a', $body['profiles'][0]['id']);
-		self::assertSame('example:store', $body['targets'][0]['target_id']);
-		self::assertSame(['example:store' => 'profile-a'], $body['assignments']);
+		self::assertSame(1, $body['total']);
+		self::assertArrayNotHasKey('targets', $body);
+		self::assertArrayNotHasKey('assignments', $body);
+	}
+
+	public function testEncryptionListRejectsInvalidQueryAndRemovesAssignmentOperation(): void {
+		foreach ([['page' => 0], ['pageSize' => 201], ['search' => []], ['sort' => 'secret'], ['direction' => 'invalid']] as $invalid) {
+			[$display] = $this->context('encryption', ['mode' => 'list'] + $invalid);
+			self::assertSame('validation', $this->json($display)['error_code']);
+		}
+		[$display, , , , $store] = $this->context('encryption', ['mode' => 'assign', 'target_id' => 'example:store', 'profile_id' => 'profile-a']);
+		self::assertSame('validation', $this->json($display)['error_code']);
+		self::assertSame([], $store->getGroup('keyharbor_encryption_targets'));
 	}
 
 	public function testEncryptionSaveAndRotateReturnOnlyPublicIdentifiers(): void {
@@ -287,31 +337,9 @@ final class KeyHarborDisplayEndpointsTest extends TestCase {
 		self::assertCount(2, $store->get('keyharbor_encryption_profiles', 'profile-a')['keys']);
 	}
 
-	public function testEncryptionAssignmentRequiresConfirmation(): void {
-		[$display, $repository, $management, $encryption, $store] = $this->context('encryption', [
-			'mode' => 'assign', 'target_id' => 'example:store', 'profile_id' => 'profile-b'
-		]);
-		foreach (['profile-a', 'profile-b'] as $id) {
-			$encryption->saveProfileForAdmin([
-				'id' => $id, 'label' => $id, 'method' => 'test-method',
-				'key_id' => 'key-' . $id, 'keys' => [['id' => 'key-' . $id, 'mode' => 'env', 'name' => 'SECRET']]
-			]);
-		}
-		$encryption->assignForAdmin('example:store', 'profile-a');
-		$body = $this->json($display);
-		self::assertSame('validation', $body['error_code']);
-		self::assertSame('assignment_confirmation', $body['validation_reason']);
-		self::assertSame('profile-a', $encryption->getAssignedProfileId('example:store'));
-		[$confirmed] = $this->context('encryption', [
-			'mode' => 'assign', 'target_id' => 'example:store', 'profile_id' => 'profile-b',
-			'confirm_change' => true
-		], settings: $store);
-		self::assertSame(['ok' => true], $this->json($confirmed));
-		self::assertSame('profile-b', $encryption->getAssignedProfileId('example:store'));
-	}
 
 	public function testEncryptionSaveRejectsMissingProfileAndUnsupportedMode(): void {
-		foreach ([['mode' => 'save'], ['mode' => 'save', 'profile' => 'invalid'], ['mode' => 'delete']] as $body) {
+		foreach ([['mode' => 'save'], ['mode' => 'save', 'profile' => 'invalid'], ['mode' => 'delete'], ['mode' => 'assign']] as $body) {
 			[$display] = $this->context('encryption', $body);
 			self::assertSame('validation', $this->json($display)['error_code']);
 		}
@@ -430,7 +458,8 @@ final class KeyHarborDisplayEndpointsTest extends TestCase {
 		self::assertSame('<section>test</section>', $display->getOutput('html'));
 		self::assertTrue($assigned['serviceOnly']);
 		self::assertSame('/api', $assigned['service']);
-		self::assertSame('/plugin/KeyHarbor/assets/keyharbor/keyharboradmin.js', $assigned['scriptUrl']);
+		self::assertArrayNotHasKey('scriptUrl', $assigned);
+		self::assertSame('/plugin/ClientStack/assets/modulargrid/index.js', $assigned['gridJsUrl']);
 	}
 
 	public function testUserHtmlRequiresLoginAndProvidesLocalizedError(): void {
@@ -467,7 +496,8 @@ final class KeyHarborDisplayEndpointsTest extends TestCase {
 		});
 		self::assertSame('<section>test</section>', $display->getOutput('html'));
 		self::assertSame('access_denied', $assigned['errorCode']);
-		self::assertSame('/plugin/KeyHarbor/assets/keyharbor/encryptionprofiles.js', $assigned['scriptUrl']);
+		self::assertSame('/plugin/ClientStack/assets/modulargrid/index.js', $assigned['gridJsUrl']);
+		self::assertSame([], $assigned['methods']);
 	}
 
 	public function testAdminHelpUsesSeparateTranslationForServiceOnlyDisplay(): void {
@@ -661,25 +691,6 @@ final class KeyHarborDisplayEndpointsTest extends TestCase {
 		self::assertSame('Original', $repository->getById($credential->getId())?->getLabel());
 	}
 
-	public function testEncryptionAssignmentDoesNotInterpretStringAsConfirmation(): void {
-		[$display, , , $encryption, $store] = $this->context('encryption', ['mode' => 'list']);
-		foreach (['profile-a', 'profile-b'] as $id) {
-			$encryption->saveProfileForAdmin([
-				'id' => $id, 'label' => $id, 'method' => 'test-method',
-				'key_id' => 'key-' . $id,
-				'keys' => [['id' => 'key-' . $id, 'mode' => 'env', 'name' => 'SECRET']]
-			]);
-		}
-		$encryption->assignForAdmin('example:store', 'profile-a');
-		[$confirmation] = $this->context('encryption', [
-			'mode' => 'assign', 'target_id' => 'example:store', 'profile_id' => 'profile-b',
-			'confirm_change' => 'true'
-		], settings: $store);
-		$body = $this->json($confirmation);
-		self::assertSame('validation', $body['error_code']);
-		self::assertSame('assignment_confirmation', $body['validation_reason']);
-		self::assertSame('profile-a', $encryption->getAssignedProfileId('example:store'));
-	}
 
 	public function testEncryptionJsonRejectsNonStringOperationValues(): void {
 		foreach ([null, 100, ['mode' => 'list'], false] as $mode) {
@@ -796,7 +807,8 @@ final class KeyHarborDisplayEndpointsTest extends TestCase {
 		?ManagementTestRepository $repository = null,
 		?EncryptionTestSettingsStore $settings = null,
 		array $translations = [],
-		bool $throwOnAdminCheck = false
+		bool $throwOnAdminCheck = false,
+		int $userId = 42
 	): array {
 		$headers = array_merge([
 			'REQUEST_METHOD' => 'POST',
@@ -835,7 +847,7 @@ final class KeyHarborDisplayEndpointsTest extends TestCase {
 		$user = null;
 		if ($authenticated) {
 			$user = new User();
-			$user->id = 42;
+			$user->id = $userId;
 			$user->userid = 'demo';
 			$user->name = 'Test User';
 			$user->email = 'demo@example.test';
@@ -850,7 +862,6 @@ final class KeyHarborDisplayEndpointsTest extends TestCase {
 		$crypt->method('getMethod')->willReturn('test-method');
 		$classMap = new EncryptionTestClassMap([
 			ICredentialServiceProvider::class => [new ManagementTestProvider()],
-			IEncryptionTargetProvider::class => [new EncryptionExampleTargetProvider()],
 			ICrypt::class => [$crypt]
 		]);
 		$repository ??= new ManagementTestRepository();
@@ -879,5 +890,4 @@ require_once dirname(__DIR__) . '/Service/ManagementTestUsermanager.php';
 require_once dirname(__DIR__) . '/Service/ManagementTestRepository.php';
 require_once dirname(__DIR__) . '/Service/ManagementTestProvider.php';
 require_once dirname(__DIR__) . '/Service/EncryptionTestClassMap.php';
-require_once dirname(__DIR__) . '/Service/EncryptionExampleTargetProvider.php';
 require_once dirname(__DIR__) . '/Service/EncryptionTestSettingsStore.php';

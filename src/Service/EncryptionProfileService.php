@@ -22,9 +22,7 @@ use Base3\CoreFoundation\ConfigValue\Api\IConfigValueResolver;
 use Base3\CoreFoundation\Crypt\Api\ICrypt;
 use Base3\CoreFoundation\Settings\Api\ISettingsStore;
 use Base3\CredentialFoundation\Api\IEncryptionProfileService;
-use Base3\CredentialFoundation\Api\IEncryptionTargetProvider;
 use Base3\CredentialFoundation\Dto\EncryptionKeyMaterial;
-use Base3\CredentialFoundation\Dto\EncryptionTargetDefinition;
 use InvalidArgumentException;
 use Base3\KeyHarbor\Exception\EncryptionProfileValidationException;
 use Base3\KeyHarbor\Security\CredentialSecretCipher;
@@ -32,13 +30,12 @@ use RuntimeException;
 use UnexpectedValueException;
 
 /**
- * Owns the single SettingsStore representation of managed encryption profiles and target assignments.
+ * Owns the single SettingsStore representation of managed encryption profiles.
  * API credentials remain managed by the existing credential services.
  */
 final class EncryptionProfileService implements IEncryptionProfileService {
 
 	private const PROFILE_GROUP = 'keyharbor_encryption_profiles';
-	private const TARGET_GROUP = 'keyharbor_encryption_targets';
 	private const ID_PATTERN = '/^[a-z0-9][a-z0-9._:-]{0,127}$/D';
 
 	public function __construct(
@@ -49,29 +46,28 @@ final class EncryptionProfileService implements IEncryptionProfileService {
 		private readonly CredentialManagementService $management
 	) {}
 
-	public function getAssignedProfileId(string $targetId): ?string {
-		$this->assertId($targetId);
-		$data = $this->settings->get(self::TARGET_GROUP, $targetId);
-		if ($data === []) {
-			return null;
+	public function getProfileIds(): array {
+		$ids = [];
+		foreach ($this->profiles() as $id => $profile) {
+			$id = (string)$id;
+			if (!preg_match(self::ID_PATTERN, $id) || !is_array($profile) || $profile === []) {
+				throw new RuntimeException('Invalid encryption profile catalog record.');
+			}
+			$ids[] = $id;
 		}
-		$profileId = $data['profile_id'] ?? null;
-		if (!is_string($profileId) || !preg_match(self::ID_PATTERN, $profileId)) {
-			throw new RuntimeException('Invalid stored encryption assignment for target: ' . $targetId);
-		}
-		return $profileId;
+		sort($ids, SORT_STRING);
+		return $ids;
 	}
 
-	public function getWriteKey(string $targetId): ?EncryptionKeyMaterial {
-		$profileId = $this->getAssignedProfileId($targetId);
+	public function getWriteKey(?string $profileId): ?EncryptionKeyMaterial {
 		if ($profileId === null) {
 			return null;
 		}
-		$profile = $this->requireProfile($profileId);
+		$profile = $this->requireProfile($this->assertId($profileId));
 		$keyId = $profile['key_id'] ?? null;
 		$method = $profile['method'] ?? null;
 		if (!is_string($keyId) || $keyId === '' || !is_string($method) || $method === '') {
-			throw new RuntimeException('Assigned encryption profile lacks an active key or method.');
+			throw new RuntimeException('Selected encryption profile lacks an active key or method.');
 		}
 		$this->requireMethod($method);
 		return new EncryptionKeyMaterial($method, $keyId, $this->resolveStoredKey($profile, $keyId));
@@ -104,14 +100,53 @@ final class EncryptionProfileService implements IEncryptionProfileService {
 		return $methods;
 	}
 
-	/** @return array<int,array<string,mixed>> */
-	public function listProfilesForAdmin(): array {
+	/**
+	 * Returns a bounded page of public profile metadata from the SettingsStore inventory.
+	 * Search, method filter and sorting cover the entire group before the slice;
+	 * raw secrets, ciphertext and nonce are never returned.
+	 *
+	 * @param int $page One-based page number
+	 * @param int $pageSize Requested size, between 1 and 200
+	 * @param string $search Literal case-insensitive search in displayed fields
+	 * @param string $sort Supported public field (id, label, method, key_id, key_count)
+	 * @param string $direction asc or desc
+	 * @param string $method Exact method filter or empty for all methods
+	 * @return array{profiles:list<array<string,mixed>>,total:int}
+	 * @throws InvalidArgumentException For unsupported query values
+	 * @throws RuntimeException If the inventory cannot be read
+	 */
+	public function listProfilesForAdmin(int $page = 1, int $pageSize = 50, string $search = '', string $sort = 'id', string $direction = 'asc', string $method = ''): array {
 		$this->management->assertCurrentUserAdmin();
-		$profiles = [];
+		if ($page < 1 || $pageSize < 1 || $pageSize > 200 || strlen($search) > 512 || strlen($method) > 128
+			|| !in_array($sort, ['id', 'label', 'method', 'key_id', 'key_count'], true)
+			|| !in_array($direction, ['asc', 'desc'], true)) {
+			throw new InvalidArgumentException('Invalid encryption profile list query.');
+		}
+		$rows = [];
 		foreach ($this->profiles() as $id => $data) {
-			if (!is_array($data)) {
+			if (!is_array($data) || !is_array($data['keys'] ?? null)) {
 				throw new UnexpectedValueException('Invalid encryption profile record.');
 			}
+			if ($method !== '' && ($data['method'] ?? null) !== $method) continue;
+			$row = [
+				'id' => (string)$id, 'label' => (string)($data['label'] ?? ''),
+				'method' => (string)($data['method'] ?? ''), 'key_id' => (string)($data['key_id'] ?? ''),
+				'key_count' => count($data['keys'])
+			];
+			if ($search !== '' && !array_filter($row, static fn($value): bool => stripos((string)$value, $search) !== false)) continue;
+			$row['data'] = $data;
+			$rows[] = $row;
+		}
+		usort($rows, static function(array $a, array $b) use ($sort, $direction): int {
+			$cmp = $sort === 'key_count' ? $a[$sort] <=> $b[$sort] : strcasecmp($a[$sort], $b[$sort]);
+			return ($direction === 'desc' ? -1 : 1) * ($cmp ?: strcmp($a['id'], $b['id']));
+		});
+		$total = count($rows);
+		$pageRows = $page > (int)ceil($total / $pageSize) ? [] : array_slice($rows, ($page - 1) * $pageSize, $pageSize);
+		$profiles = [];
+		foreach ($pageRows as $entry) {
+			$id = $entry['id'];
+			$data = $entry['data'];
 			$keys = [];
 			foreach ($data['keys'] ?? [] as $keyId => $definition) {
 				if (!is_array($definition)) {
@@ -130,48 +165,11 @@ final class EncryptionProfileService implements IEncryptionProfileService {
 				'label' => (string)($data['label'] ?? ''),
 				'method' => (string)($data['method'] ?? ''),
 				'key_id' => (string)($data['key_id'] ?? ''),
-				'keys' => $keys
+				'keys' => $keys,
+				'key_count' => count($keys)
 			];
 		}
-		usort($profiles, static fn(array $a, array $b): int => strcmp($a['id'], $b['id']));
-		return $profiles;
-	}
-
-	/** @return EncryptionTargetDefinition[] */
-	public function listTargetsForAdmin(): array {
-		$this->management->assertCurrentUserAdmin();
-		$targets = [];
-		foreach ($this->classMap->getInstancesByInterface(IEncryptionTargetProvider::class) as $provider) {
-			if (!$provider instanceof IEncryptionTargetProvider) {
-				throw new UnexpectedValueException('Invalid encryption target provider.');
-			}
-			foreach ($provider->getTargets() as $target) {
-				if (!$target instanceof EncryptionTargetDefinition) {
-					throw new UnexpectedValueException('Invalid encryption target definition.');
-				}
-				$id = $target->getTargetId();
-				if (isset($targets[$id])) {
-					throw new RuntimeException('Duplicate encryption target ID: ' . $id);
-				}
-				$targets[$id] = $target;
-			}
-		}
-		ksort($targets, SORT_STRING);
-		return array_values($targets);
-	}
-
-	/** @return array<string,string> */
-	public function listAssignmentsForAdmin(): array {
-		$this->management->assertCurrentUserAdmin();
-		$assignments = [];
-		foreach ($this->settings->getGroup(self::TARGET_GROUP) as $id => $value) {
-			if (!is_array($value) || !is_string($value['profile_id'] ?? null)) {
-				throw new UnexpectedValueException('Invalid stored encryption target assignment.');
-			}
-			$assignments[(string)$id] = $value['profile_id'];
-		}
-		ksort($assignments, SORT_STRING);
-		return $assignments;
+		return ['profiles' => $profiles, 'total' => $total];
 	}
 
 	/**
@@ -317,35 +315,6 @@ final class EncryptionProfileService implements IEncryptionProfileService {
 		$this->settings->set(self::PROFILE_GROUP, $id, $profile);
 		$this->settings->save();
 		return $newId;
-	}
-
-	public function assignForAdmin(string $targetId, ?string $profileId, bool $confirmChange = false): void {
-		$this->management->assertCurrentUserAdmin();
-		$this->assertId($targetId);
-		$previous = $this->getAssignedProfileId($targetId);
-		if ($previous !== null && $previous !== ($profileId ?? '') && !$confirmChange) {
-			throw new EncryptionProfileValidationException('assignment_confirmation', 'Changing an existing encryption assignment requires explicit confirmation.');
-		}
-		if ($profileId !== null && $profileId !== '') {
-			$this->assertId($profileId);
-			$exists = false;
-			foreach ($this->listTargetsForAdmin() as $target) {
-				if ($target->getTargetId() === $targetId) {
-					$exists = true;
-					break;
-				}
-			}
-			if (!$exists) {
-				throw new EncryptionProfileValidationException('target_unavailable', 'Encryption target is not currently available.');
-			}
-			$profile = $this->requireProfile($profileId);
-			$this->requireMethod((string)($profile['method'] ?? ''));
-			$this->resolveStoredKey($profile, (string)($profile['key_id'] ?? ''));
-			$this->settings->set(self::TARGET_GROUP, $targetId, ['profile_id' => $profileId]);
-		} else {
-			$this->settings->remove(self::TARGET_GROUP, $targetId);
-		}
-		$this->settings->save();
 	}
 
 	/**

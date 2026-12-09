@@ -26,8 +26,6 @@ use Base3\CoreFoundation\Crypt\Api\ICrypt;
 use Base3\CoreFoundation\Settings\Api\ISettingsStore;
 use Base3\CoreFoundation\Usermanager\Api\IUsermanager;
 use Base3\CoreFoundation\Usermanager\User;
-use Base3\CredentialFoundation\Api\IEncryptionTargetProvider;
-use Base3\CredentialFoundation\Dto\EncryptionTargetDefinition;
 use InvalidArgumentException;
 use Base3\KeyHarbor\Api\ICredentialRepository;
 use Base3\KeyHarbor\Exception\CredentialHmacConfigurationException;
@@ -41,19 +39,19 @@ use RuntimeException;
 
 final class EncryptionProfileServiceTest extends TestCase {
 
-	public function testExternalKeySourceAndAssignmentAreIndependentOfConversationStorage(): void {
+	public function testExternalKeySourceAndProfileReferenceAreIndependentOfConversationStorage(): void {
 		$service = $this->service();
 		$service->saveProfileForAdmin($this->profile());
 		self::assertSame([['id' => 'key-2026', 'mode' => 'env', 'name' => 'KEY_2026']],
-			$service->listProfilesForAdmin()[0]['keys']);
-		self::assertSame('profile-a', $service->listProfilesForAdmin()[0]['id']);
-		$service->assignForAdmin('example:store', 'profile-a');
-		self::assertSame('profile-a', $service->getAssignedProfileId('example:store'));
-		$key = $service->getWriteKey('example:store');
+			$service->listProfilesForAdmin()['profiles'][0]['keys']);
+		self::assertSame('profile-a', $service->listProfilesForAdmin()['profiles'][0]['id']);
+
+		self::assertSame(['profile-a'], $service->getProfileIds());
+		$key = $service->getWriteKey('profile-a');
 		self::assertSame('key-2026', $key?->getKeyId());
 		self::assertSame('xchacha20poly1305-v1', $key?->getMethod());
 		self::assertSame(str_repeat('e', 40), $service->getReadKey('xchacha20poly1305-v1', 'key-2026'));
-		self::assertNull($service->getWriteKey('example:unused'));
+		self::assertNull($service->getWriteKey(null));
 	}
 
 	public function testStoredProfilesAreNotDeletableThroughTheService(): void {
@@ -125,8 +123,8 @@ final class EncryptionProfileServiceTest extends TestCase {
 		self::assertGreaterThanOrEqual(32, strlen($newSecret));
 		self::assertNotSame($oldSecret, $newSecret);
 		self::assertStringNotContainsString($newSecret, serialize($after));
-		$service->assignForAdmin('example:store', 'profile-a');
-		self::assertSame($newId, $service->getWriteKey('example:store')?->getKeyId());
+
+		self::assertSame($newId, $service->getWriteKey('profile-a')?->getKeyId());
 	}
 
 	public function testFixedSecretReplacementIsRejectedEvenWhenOriginalIdIsKept(): void {
@@ -176,7 +174,7 @@ final class EncryptionProfileServiceTest extends TestCase {
 		self::assertGreaterThanOrEqual(32, strlen($generatedSecret));
 		self::assertArrayNotHasKey('secret', $raw['keys']['key-2026']);
 		self::assertStringNotContainsString($generatedSecret, serialize($raw));
-		self::assertArrayNotHasKey('ciphertext', $service->listProfilesForAdmin()[0]['keys'][0]);
+		self::assertArrayNotHasKey('ciphertext', $service->listProfilesForAdmin()['profiles'][0]['keys'][0]);
 		self::assertSame($generatedSecret, $service->getReadKey('xchacha20poly1305-v1', 'key-2026'));
 		$data['keys'][0]['secret'] = '';
 		$service->saveProfileForAdmin($data);
@@ -211,9 +209,8 @@ final class EncryptionProfileServiceTest extends TestCase {
 		$secret = $service->getReadKey('xchacha20poly1305-v1', $keyId);
 		self::assertGreaterThanOrEqual(32, strlen($secret));
 		self::assertStringNotContainsString($secret, serialize($raw));
-		self::assertArrayNotHasKey('ciphertext', $service->listProfilesForAdmin()[0]['keys'][0]);
-		$service->assignForAdmin('example:store', 'profile-auto');
-		self::assertSame($secret, $service->getWriteKey('example:store')?->getSecret());
+		self::assertArrayNotHasKey('ciphertext', $service->listProfilesForAdmin()['profiles'][0]['keys'][0]);
+		self::assertSame($secret, $service->getWriteKey('profile-auto')?->getSecret());
 	}
 
 	public function testNewFixedEntryWithoutIdentifierOrSecretIsGeneratedAndDoesNotChangePriorKeys(): void {
@@ -240,7 +237,7 @@ final class EncryptionProfileServiceTest extends TestCase {
 			'method' => 'xchacha20poly1305-v1', 'key_id' => '',
 			'keys' => [['id' => '', 'mode' => 'fixed']]
 		]);
-		$profile = $service->listProfilesForAdmin()[0];
+		$profile = $service->listProfilesForAdmin()['profiles'][0];
 		self::assertMatchesRegularExpression('/^key-[a-f0-9]{24}$/', $profile['key_id']);
 		self::assertSame($profile['key_id'], $profile['keys'][0]['id']);
 	}
@@ -276,66 +273,38 @@ final class EncryptionProfileServiceTest extends TestCase {
 		$service->getReadKey('aes-256-cbc-legacy-v1', 'key-2026');
 	}
 
-	public function testUnassignedTargetDoesNotExposeEncryptionKeyMaterial(): void {
+	public function testNullReferenceDoesNotExposeEncryptionKeyMaterial(): void {
 		$service = $this->service();
-		self::assertNull($service->getAssignedProfileId('example:store'));
-		self::assertNull($service->getWriteKey('example:store'));
+		self::assertSame([], $service->getProfileIds());
+		self::assertNull($service->getWriteKey(null));
 	}
 
-	public function testEncryptionMethodsAndTargetsAreDiscoveredInStableOrder(): void {
+	public function testEncryptionMethodsAreDiscoveredInStableOrder(): void {
 		$service = $this->service();
 		self::assertSame(['aes-256-cbc-legacy-v1', 'xchacha20poly1305-v1'], $service->getMethodsForAdmin());
-		$targets = $service->listTargetsForAdmin();
-		self::assertCount(1, $targets);
-		self::assertSame('example:store', $targets[0]->getTargetId());
+		self::assertSame([], $service->getProfileIds());
 	}
 
-	public function testAssignmentsAreReturnedSortedByTargetIdentifier(): void {
+
+
+
+	public function testMissingProfileReferenceCannotProduceWriteKey(): void {
 		$settings = new EncryptionTestSettingsStore();
-		$settings->set('keyharbor_encryption_targets', 'target-z', ['profile_id' => 'profile-z']);
-		$settings->set('keyharbor_encryption_targets', 'target-a', ['profile_id' => 'profile-a']);
-		self::assertSame([
-			'target-a' => 'profile-a', 'target-z' => 'profile-z'
-		], $this->service($settings)->listAssignmentsForAdmin());
-	}
-
-	public function testStoredInvalidAssignmentDoesNotDefaultToAnUnrestrictedProfile(): void {
-		foreach ([['profile_id' => 'INVALID'], ['profile_id' => 42], ['other' => 'profile-a']] as $invalid) {
-			$settings = new EncryptionTestSettingsStore();
-			$settings->set('keyharbor_encryption_targets', 'example:store', $invalid);
-			try {
-				$this->service($settings)->getAssignedProfileId('example:store');
-				self::fail('Invalid stored assignments must not resolve.');
-			} catch (RuntimeException $exception) {
-				self::assertStringContainsString('Invalid stored encryption assignment', $exception->getMessage());
-			}
-		}
-	}
-
-	public function testListAssignmentsRejectsInvalidPersistedData(): void {
-		$settings = new EncryptionTestSettingsStore();
-		$settings->set('keyharbor_encryption_targets', 'example:store', ['profile_id' => 42]);
-		$this->expectException(\UnexpectedValueException::class);
-		$this->service($settings)->listAssignmentsForAdmin();
-	}
-
-	public function testMissingProfileAssignmentCannotProduceWriteKey(): void {
-		$settings = new EncryptionTestSettingsStore();
-		$settings->set('keyharbor_encryption_targets', 'example:store', ['profile_id' => 'missing-profile']);
+		
 		$this->expectException(RuntimeException::class);
 		$this->expectExceptionMessage('Encryption profile is missing');
-		$this->service($settings)->getWriteKey('example:store');
+		$this->service($settings)->getWriteKey('profile-a');
 	}
 
-	public function testAssignedProfileWithoutActiveKeyCannotProduceWriteKey(): void {
+	public function testSelectedProfileWithoutActiveKeyCannotProduceWriteKey(): void {
 		$settings = new EncryptionTestSettingsStore();
 		$settings->set('keyharbor_encryption_profiles', 'profile-a', [
 			'key_id' => '', 'method' => 'xchacha20poly1305-v1', 'keys' => []
 		]);
-		$settings->set('keyharbor_encryption_targets', 'example:store', ['profile_id' => 'profile-a']);
+		
 		$this->expectException(RuntimeException::class);
 		$this->expectExceptionMessage('lacks an active key or method');
-		$this->service($settings)->getWriteKey('example:store');
+		$this->service($settings)->getWriteKey('profile-a');
 	}
 
 	public function testDuplicateHistoricalKeyIdsAreRejectedOnRead(): void {
@@ -357,62 +326,21 @@ final class EncryptionProfileServiceTest extends TestCase {
 		$this->service()->getReadKey('xchacha20poly1305-v1', 'key-unknown');
 	}
 
-	public function testInvalidTargetIdentifiersAreRejectedBeforeAssignments(): void {
+	public function testInvalidProfileIdentifiersAreRejectedBeforeKeyResolution(): void {
 		$service = $this->service();
-		foreach (['', 'INVALID', 'bad name', str_repeat('a', 129)] as $targetId) {
+		foreach (['', 'INVALID', 'bad name', str_repeat('a', 129)] as $profileId) {
 			try {
-				$service->getAssignedProfileId($targetId);
-				self::fail('Invalid target ID must not be accepted.');
+				$service->getWriteKey($profileId);
+				self::fail('Invalid profile ID must not be accepted.');
 			} catch (\Base3\KeyHarbor\Exception\EncryptionProfileValidationException $exception) {
 				self::assertSame('invalid_identifier', $exception->getReason());
 			}
 		}
 	}
 
-	public function testAssigningUnknownTargetIsRejectedWithoutPersistence(): void {
-		$settings = new EncryptionTestSettingsStore();
-		$service = $this->service($settings);
-		$service->saveProfileForAdmin($this->profile());
-		try {
-			$service->assignForAdmin('other:store', 'profile-a');
-			self::fail('Undeclared targets must not be assigned.');
-		} catch (\Base3\KeyHarbor\Exception\EncryptionProfileValidationException $exception) {
-			self::assertSame('target_unavailable', $exception->getReason());
-		}
-		self::assertSame([], $settings->getGroup('keyharbor_encryption_targets'));
-	}
 
-	public function testAssigningMissingProfileIsRejectedWithoutPersistence(): void {
-		$settings = new EncryptionTestSettingsStore();
-		$service = $this->service($settings);
-		$this->expectException(RuntimeException::class);
-		$this->expectExceptionMessage('Encryption profile is missing');
-		$service->assignForAdmin('example:store', 'missing-profile');
-	}
 
-	public function testRepeatedAssignmentDoesNotNeedNewConfirmation(): void {
-		$service = $this->service();
-		$service->saveProfileForAdmin($this->profile());
-		$service->assignForAdmin('example:store', 'profile-a');
-		$service->assignForAdmin('example:store', 'profile-a');
-		self::assertSame('profile-a', $service->getAssignedProfileId('example:store'));
-	}
 
-	public function testRemovingExistingAssignmentRequiresConfirmation(): void {
-		$settings = new EncryptionTestSettingsStore();
-		$service = $this->service($settings);
-		$service->saveProfileForAdmin($this->profile());
-		$service->assignForAdmin('example:store', 'profile-a');
-		try {
-			$service->assignForAdmin('example:store', null);
-			self::fail('Assignment removal must be confirmed.');
-		} catch (\Base3\KeyHarbor\Exception\EncryptionProfileValidationException $exception) {
-			self::assertSame('assignment_confirmation', $exception->getReason());
-		}
-		self::assertSame('profile-a', $service->getAssignedProfileId('example:store'));
-		$service->assignForAdmin('example:store', null, true);
-		self::assertNull($service->getAssignedProfileId('example:store'));
-	}
 
 	public function testPersistedProfilesAreListedInSortedOrder(): void {
 		$service = $this->service();
@@ -424,7 +352,7 @@ final class EncryptionProfileServiceTest extends TestCase {
 		$last = $this->profile();
 		$last['id'] = 'profile-a';
 		$service->saveProfileForAdmin($last);
-		self::assertSame(['profile-a', 'profile-z'], array_column($service->listProfilesForAdmin(), 'id'));
+		self::assertSame(['profile-a', 'profile-z'], array_column($service->listProfilesForAdmin()['profiles'], 'id'));
 	}
 
 	public function testInvalidStoredKeySourceRecordsAreNotSerializedToAdmin(): void {
@@ -494,9 +422,9 @@ final class EncryptionProfileServiceTest extends TestCase {
 			'method' => 'no-such-cipher', 'key_id' => 'key-a',
 			'keys' => ['key-a' => ['mode' => 'env', 'name' => 'KEY']]
 		]);
-		$settings->set('keyharbor_encryption_targets', 'example:store', ['profile_id' => 'profile-a']);
+		
 		try {
-			$this->service($settings)->getWriteKey('example:store');
+			$this->service($settings)->getWriteKey('profile-a');
 			self::fail('Unknown encryption method must fail closed.');
 		} catch (\Base3\KeyHarbor\Exception\EncryptionProfileValidationException $exception) {
 			self::assertSame('unknown_method', $exception->getReason());
@@ -504,6 +432,32 @@ final class EncryptionProfileServiceTest extends TestCase {
 	}
 
 	/** @return array<string,mixed> */
+	public function testProfileCatalogAndListQueryReturnOnlyMatchingPublicMetadata(): void {
+		$settings = new EncryptionTestSettingsStore();
+		$service = $this->service($settings);
+		for ($i = 0; $i < 125; $i++) {
+			$id = sprintf('profile-%03d', $i);
+			$settings->set('keyharbor_encryption_profiles', $id, [
+				'label' => 'Profile ' . $id, 'method' => $i % 2 ? 'xchacha20poly1305-v1' : 'aes-256-cbc-legacy-v1',
+				'key_id' => 'key-' . $id, 'keys' => ['key-' . $id => ['mode' => 'fixed', 'ciphertext' => 'private', 'nonce' => 'private']]
+			]);
+		}
+		self::assertCount(125, $service->getProfileIds());
+		$all = [];
+		foreach ([1, 2, 3, 4] as $page) {
+			$result = $service->listProfilesForAdmin($page, 50);
+			self::assertSame(125, $result['total']);
+			self::assertCount([50, 50, 25, 0][$page - 1], $result['profiles']);
+			$all = array_merge($all, array_column($result['profiles'], 'id'));
+			self::assertStringNotContainsString('private', json_encode($result, JSON_THROW_ON_ERROR));
+		}
+		self::assertSame($service->getProfileIds(), $all);
+		$result = $service->listProfilesForAdmin(1, 50, '123', 'label', 'desc', 'xchacha20poly1305-v1');
+		self::assertSame(1, $result['total']);
+		self::assertSame('profile-123', $result['profiles'][0]['id']);
+		self::assertSame([], $settings->getGroup('keyharbor_encryption_targets'));
+	}
+
 	private function profile(): array {
 		return [
 			'id' => 'profile-a', 'label' => 'Test profile', 'method' => 'xchacha20poly1305-v1',
@@ -520,7 +474,6 @@ final class EncryptionProfileServiceTest extends TestCase {
 		$resolver->method('resolve')->willReturn(str_repeat('e', 40));
 		$cipher = new CredentialSecretCipher($config, $resolver);
 		$classMap = new EncryptionTestClassMap([
-			IEncryptionTargetProvider::class => [new EncryptionExampleTargetProvider()],
 			ICrypt::class => [$this->method('xchacha20poly1305-v1'), $this->method('aes-256-cbc-legacy-v1')]
 		]);
 		$identity = $this->createStub(IUsermanager::class);
@@ -544,7 +497,6 @@ final class EncryptionProfileServiceTest extends TestCase {
 	}
 }
 
-require_once __DIR__ . '/EncryptionExampleTargetProvider.php';
 
 require_once __DIR__ . '/EncryptionTestSettingsStore.php';
 

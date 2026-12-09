@@ -24,7 +24,6 @@ use Base3\CoreFoundation\ConfigValue\Api\IConfigValueResolver;
 use Base3\CoreFoundation\Crypt\Api\ICrypt;
 use Base3\CoreFoundation\Usermanager\Api\IUsermanager;
 use Base3\CoreFoundation\Usermanager\User;
-use Base3\CredentialFoundation\Api\IEncryptionTargetProvider;
 use Base3\KeyHarbor\Api\ICredentialRepository;
 use Base3\KeyHarbor\Exception\EncryptionProfileValidationException;
 use Base3\KeyHarbor\Security\CredentialSecretCipher;
@@ -61,14 +60,13 @@ final class EncryptionProfileStoredKeySafetyTest extends TestCase {
 		}
 	}
 
-	public function testAssignedWriteKeyRejectsUnknownStoredSourceBeforeReturningMaterial(): void {
+	public function testSelectedWriteKeyRejectsUnknownStoredSourceBeforeReturningMaterial(): void {
 		$settings = $this->settingsWithProfile(['mode' => 'obsolete-source']);
-		$settings->set('keyharbor_encryption_targets', 'example:store', ['profile_id' => 'profile-a']);
 		$service = $this->service($settings);
 
 		$this->expectException(RuntimeException::class);
 		$this->expectExceptionMessage('Unsupported stored encryption key source.');
-		$service->getWriteKey('example:store');
+		$service->getWriteKey('profile-a');
 	}
 
 	public function testAdminProfileListNeverIncludesEncryptedSecretMaterial(): void {
@@ -76,7 +74,7 @@ final class EncryptionProfileStoredKeySafetyTest extends TestCase {
 			'mode' => 'fixed', 'ciphertext' => 'stored-ciphertext', 'nonce' => 'stored-nonce',
 			'secret' => 'should-not-appear'
 		]);
-		$profiles = $this->service($settings)->listProfilesForAdmin();
+		$profiles = $this->service($settings)->listProfilesForAdmin()['profiles'];
 
 		self::assertCount(1, $profiles);
 		self::assertSame([['id' => 'key-2026', 'mode' => 'fixed']], $profiles[0]['keys']);
@@ -100,7 +98,7 @@ final class EncryptionProfileStoredKeySafetyTest extends TestCase {
 		], $settings->get('keyharbor_encryption_profiles', 'profile-a')['keys']['key-2026']);
 		self::assertSame([[
 			'id' => 'key-2026', 'mode' => 'configuration', 'group' => 'settings', 'key' => 'secret'
-		]], $service->listProfilesForAdmin()[0]['keys']);
+		]], $service->listProfilesForAdmin()['profiles'][0]['keys']);
 		self::assertSame(str_repeat('s', 40), $service->getReadKey('xchacha20poly1305-v1', 'key-2026'));
 	}
 
@@ -125,26 +123,26 @@ final class EncryptionProfileStoredKeySafetyTest extends TestCase {
 		self::assertSame($before, $settings->get('keyharbor_encryption_profiles', 'profile-a'));
 	}
 
-	public function testAssignmentRejectsAnUnresolvableKeyAndDoesNotPersistTarget(): void {
+	public function testProfileReferenceRejectsAnUnresolvableKeyWithoutWriting(): void {
 		$settings = $this->settingsWithProfile(['mode' => 'env', 'name' => 'MISSING_KEY']);
 		$service = $this->service($settings, '');
 
 		try {
-			$service->assignForAdmin('example:store', 'profile-a');
-			self::fail('An unresolvable key cannot be assigned for writes.');
+			$service->getWriteKey('profile-a');
+			self::fail('An unresolvable key cannot be used for writes.');
 		} catch (RuntimeException $exception) {
 			self::assertSame('Encryption key source did not resolve to a secret.', $exception->getMessage());
 		}
 		self::assertSame([], $settings->getGroup('keyharbor_encryption_targets'));
 	}
 
-	public function testRemovingAnUnassignedTargetDoesNotCreateAnAssignment(): void {
+	public function testNullProfileDoesNotWriteSettings(): void {
 		$settings = new EncryptionTestSettingsStore();
 		$service = $this->service($settings);
-		$service->assignForAdmin('example:store', null);
+		self::assertNull($service->getWriteKey(null));
 
 		self::assertSame([], $settings->getGroup('keyharbor_encryption_targets'));
-		self::assertNull($service->getAssignedProfileId('example:store'));
+		self::assertSame([], $service->getProfileIds());
 	}
 
 	public function testUnsupportedSourceFieldsAreRejectedBeforePersistence(): void {
@@ -188,7 +186,6 @@ final class EncryptionProfileStoredKeySafetyTest extends TestCase {
 		$crypt = $this->createStub(ICrypt::class);
 		$crypt->method('getMethod')->willReturn('xchacha20poly1305-v1');
 		$classMap = new EncryptionTestClassMap([
-			IEncryptionTargetProvider::class => [new EncryptionExampleTargetProvider()],
 			ICrypt::class => [$crypt]
 		]);
 		$identity = $this->createStub(IUsermanager::class);
@@ -208,4 +205,3 @@ final class EncryptionProfileStoredKeySafetyTest extends TestCase {
 
 require_once __DIR__ . '/EncryptionTestSettingsStore.php';
 require_once __DIR__ . '/EncryptionTestClassMap.php';
-require_once __DIR__ . '/EncryptionExampleTargetProvider.php';

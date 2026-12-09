@@ -26,7 +26,6 @@ use Base3\CoreFoundation\Api\IMvcView;
 use Base3\CoreFoundation\Api\IRequest;
 use Base3\CoreFoundation\LinkTarget\Api\ILinkTargetService;
 use Base3\CoreFoundation\Logger\Api\ILogger;
-use Base3\CredentialFoundation\Dto\EncryptionTargetDefinition;
 use InvalidArgumentException;
 use Base3\KeyHarbor\Exception\CredentialHmacConfigurationException;
 use Base3\KeyHarbor\Exception\CredentialManagementException;
@@ -35,7 +34,7 @@ use Base3\KeyHarbor\Service\CredentialManagementService;
 use Base3\KeyHarbor\Service\EncryptionProfileService;
 use Throwable;
 
-/** One standalone BASE3 administration view for encryption profiles and their consumers. */
+/** One standalone BASE3 administration view for encryption profiles. */
 final class EncryptionProfilesDisplay implements IDisplay {
 
 	public function __construct(
@@ -83,8 +82,10 @@ final class EncryptionProfilesDisplay implements IDisplay {
 		$translations = $this->view->getBricks('keyharbor_encryption_display');
 		$translations = is_array($translations) ? $translations : [];
 		$errorCode = '';
+		$methods = [];
 		try {
 			$this->management->assertCurrentUserAdmin();
+			$methods = $this->encryption->getMethodsForAdmin();
 		} catch (CredentialManagementException $exception) {
 			$errorCode = $exception->getReason();
 		} catch (Throwable $exception) {
@@ -97,7 +98,9 @@ final class EncryptionProfilesDisplay implements IDisplay {
 		$this->view->assign('translations', $translations);
 		$this->view->assign('service', $this->links->getLink(['name' => self::getName(), 'out' => 'json']));
 		$this->view->assign('cssUrl', $this->assets->resolve('plugin/KeyHarbor/assets/keyharbor/keyharbor.css'));
-		$this->view->assign('scriptUrl', $this->assets->resolve('plugin/KeyHarbor/assets/keyharbor/encryptionprofiles.js'));
+		$this->view->assign('methods', $methods);
+		$this->view->assign('gridCssUrl', $this->assets->resolve('plugin/ClientStack/assets/modulargrid/styles/modulargrid.css'));
+		$this->view->assign('gridJsUrl', $this->assets->resolve('plugin/ClientStack/assets/modulargrid/index.js'));
 		$this->view->assign('dialogCssUrl', $this->assets->resolve('plugin/ClientStack/assets/modulardialog/styles/modulardialog.css'));
 		$this->view->assign('dialogJsUrl', $this->assets->resolve('plugin/ClientStack/assets/modulardialog/index.js'));
 		return $this->view->loadTemplate();
@@ -110,16 +113,15 @@ final class EncryptionProfilesDisplay implements IDisplay {
 			$body = $this->request->getJsonBody();
 			$mode = $this->readString($body, 'mode');
 			if ($mode === 'list') {
-				$response = [
-					'ok' => true,
-					'profiles' => $this->encryption->listProfilesForAdmin(),
-					'methods' => $this->encryption->getMethodsForAdmin(),
-					'targets' => array_map(
-						static fn(EncryptionTargetDefinition $target): array => $target->toArray(),
-						$this->encryption->listTargetsForAdmin()
-					),
-					'assignments' => $this->encryption->listAssignmentsForAdmin()
-				];
+				$response = ['ok' => true, 'methods' => $this->encryption->getMethodsForAdmin()]
+					+ $this->encryption->listProfilesForAdmin(
+						$this->readPositiveInteger($body, 'page', 1),
+						$this->readPositiveInteger($body, 'pageSize', 50),
+						$this->readQueryString($body, 'search', ''),
+						$this->readQueryString($body, 'sort', 'id'),
+						$this->readQueryString($body, 'direction', 'asc'),
+						$this->readQueryString($body, 'method', '')
+					);
 			} elseif ($mode === 'save') {
 				$data = $body['profile'] ?? null;
 				if (!is_array($data)) {
@@ -130,13 +132,6 @@ final class EncryptionProfilesDisplay implements IDisplay {
 			} elseif ($mode === 'rotate') {
 				$keyId = $this->encryption->rotateFixedKeyForAdmin($this->readString($body, 'profile_id'));
 				$response = ['ok' => true, 'key_id' => $keyId];
-			} elseif ($mode === 'assign') {
-				$this->encryption->assignForAdmin(
-					$this->readString($body, 'target_id'),
-					$this->readString($body, 'profile_id'),
-					($body['confirm_change'] ?? false) === true
-				);
-				$response = ['ok' => true];
 			} else {
 				throw new InvalidArgumentException('Unsupported KeyHarbor encryption administration operation.');
 			}
@@ -160,6 +155,7 @@ final class EncryptionProfilesDisplay implements IDisplay {
 		}
 		if ($final && !headers_sent()) {
 			header('Content-Type: application/json; charset=utf-8');
+			header('Cache-Control: no-store');
 		}
 		return (string)json_encode($response, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 	}
@@ -168,6 +164,18 @@ final class EncryptionProfilesDisplay implements IDisplay {
 	private function readString(array $body, string $key): string {
 		$value = $body[$key] ?? '';
 		return is_string($value) ? trim($value) : '';
+	}
+
+	private function readPositiveInteger(array $body, string $key, int $default): int {
+		$value = $body[$key] ?? $default;
+		if (!is_int($value) || $value < 1) throw new InvalidArgumentException('Invalid list value: ' . $key);
+		return $value;
+	}
+
+	private function readQueryString(array $body, string $key, string $default): string {
+		$value = $body[$key] ?? $default;
+		if (!is_string($value)) throw new InvalidArgumentException('Invalid list value: ' . $key);
+		return trim($value);
 	}
 
 	private function assertAjaxJsonRequest(): void {

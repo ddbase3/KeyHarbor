@@ -70,14 +70,19 @@ final class AuthenticationTestRepository implements ICredentialRepository {
 		return $credential;
 	}
 
-	public function listByOwner(int|string $ownerUserId): array {
-		return array_values(array_filter(
+	public function listByOwner(int|string $ownerUserId, ?array $query = null, ?int &$total = null): array {
+		if ($query !== null) { throw new \LogicException('Owner pages are not used in authentication tests.'); }
+		$rows = array_values(array_filter(
 			$this->credentialsByPublicId,
-			fn(ApiCredential $credential): bool => $credential->getOwnerUserId() === (string)$ownerUserId
+			fn(ApiCredential $credential): bool => !$credential->isServiceCredential() && $credential->getOwnerUserId() === (string)$ownerUserId
 		));
+		$total = count($rows);
+		return $rows;
 	}
 
-	public function listAll(): array {
+	public function listAll(?array $query = null, ?int &$total = null): array {
+		if ($query !== null) { throw new \LogicException('Administration queries are not used in authentication tests.'); }
+		$total = count($this->credentialsByPublicId);
 		return array_values($this->credentialsByPublicId);
 	}
 

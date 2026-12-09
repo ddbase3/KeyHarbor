@@ -61,8 +61,8 @@ final class NotificationTestRepository implements ICredentialRepository {
 	public function getById(string $id): ?ApiCredential { return null; }
 	public function getByPublicId(string $publicId): ?ApiCredential { return null; }
 	public function getByOwner(string $id, int|string $ownerUserId): ?ApiCredential { return null; }
-	public function listByOwner(int|string $ownerUserId): array { return []; }
-	public function listAll(): array { return []; }
+	public function listByOwner(int|string $ownerUserId, ?array $query = null, ?int &$total = null): array { $total = 0; return []; }
+	public function listAll(?array $query = null, ?int &$total = null): array { $total = 0; return []; }
 	public function update(ApiCredential $credential): bool { return false; }
 	public function updateForOwner(ApiCredential $credential, int|string $ownerUserId): bool { return false; }
 

@@ -88,6 +88,80 @@ final class DatabaseCredentialQueryBoundariesTest extends TestCase {
 		);
 	}
 
+	public function testAdminPageUsesIdenticalSqlFiltersForCountAndBoundedRows(): void {
+		$database = new RepositoryTestDatabase();
+		$database->scalarResponses = ['137'];
+		$id = str_repeat('a', 32);
+		$row = $this->row($id, str_repeat('b', 20), '42', 'service', 'technical');
+		$row['hmac_enabled'] = 1;
+		$row['secret_ciphertext'] = 'encrypted';
+		$row['secret_cipher_nonce'] = 'nonce';
+		$database->multiResponses = [[$row], [['credential_id' => $id, 'service_id' => 'example:read', 'operations_json' => '["getEntries"]', 'constraints_json' => null]]];
+		$total = null;
+		$records = (new DatabaseCredentialRepository($database))->listAll([
+			'page' => 3, 'pageSize' => 50, 'search' => "x%'_", 'status' => 'expired',
+			'sort' => 'owner_login', 'direction' => 'desc', 'serviceOnly' => true, 'now' => 1900
+		], $total);
+		self::assertSame(137, $total);
+		self::assertCount(1, $records);
+		self::assertSame($id, $records[0]->getId());
+		self::assertCount(1, $database->scalarQueries);
+		self::assertCount(2, $database->multiQueries);
+		$count = $database->scalarQueries[0];
+		$query = $database->multiQueries[0];
+		self::assertStringContainsString("subject_type='service'", $count);
+		self::assertStringContainsString('expires_at <= 1900', $count);
+		self::assertStringContainsString('revoked_at IS NOT NULL', $count);
+		self::assertStringContainsString('LOCATE(', $count);
+		self::assertStringContainsString('EXISTS (SELECT 1 FROM base3_keyharbor_grant', $count);
+		self::assertSame(str_replace('SELECT COUNT(*)', 'SELECT *', $count) . ' ORDER BY owner_userid DESC, id ASC LIMIT 50 OFFSET 100', $query);
+		self::assertStringContainsString("credential_id IN ('$id')", $database->multiQueries[1]);
+		self::assertSame([], $database->queries);
+	}
+
+	public function testAdminPageRejectsInvalidQueryWithoutExecutingSql(): void {
+		$valid = ['page' => 1, 'pageSize' => 50, 'search' => '', 'status' => '', 'sort' => 'label', 'direction' => 'asc', 'serviceOnly' => false, 'now' => 1900];
+		foreach ([['page' => 0], ['pageSize' => 101], ['now' => '1900 OR 1=1'], ['sort' => 'label; DROP TABLE x'], ['direction' => 'invalid'], ['status' => 'invalid']] as $invalid) {
+			$database = new RepositoryTestDatabase();
+			try {
+				(new DatabaseCredentialRepository($database))->listAll(array_replace($valid, $invalid));
+				self::fail('Invalid admin query must be rejected.');
+			} catch (\InvalidArgumentException $exception) {
+				self::assertSame([], $database->scalarQueries);
+				self::assertSame([], $database->multiQueries);
+			}
+		}
+	}
+
+	public function testPersonalPageConstrainsBothCountAndRowsToTheTrustedOwner(): void {
+		$database = new RepositoryTestDatabase();
+		$database->scalarResponses = ['123'];
+		$repository = new DatabaseCredentialRepository($database);
+		$total = null;
+		$query = ['page' => 3, 'pageSize' => 50, 'search' => '0', 'status' => 'active', 'sort' => 'auth_mode', 'direction' => 'asc', 'serviceOnly' => false, 'now' => 1900];
+		self::assertSame([], $repository->listByOwner('42', $query, $total));
+		self::assertSame(123, $total);
+		$count = $database->scalarQueries[0];
+		self::assertStringContainsString("subject_type='user' AND owner_user_id='42'", $count);
+		self::assertStringContainsString("LOCATE(LOWER('0')", $count);
+		self::assertStringContainsString(")='active'", $count);
+		self::assertSame(str_replace('SELECT COUNT(*)', 'SELECT *', $count) . ' ORDER BY hmac_enabled ASC, id ASC LIMIT 50 OFFSET 100', $database->multiQueries[0]);
+	}
+
+	public function testPersonalQueryCannotSelectServiceSubjectsOrInvalidPages(): void {
+		$query = ['page' => 1, 'pageSize' => 50, 'search' => '', 'status' => '', 'sort' => 'label', 'direction' => 'asc', 'serviceOnly' => false, 'now' => 1900];
+		foreach ([['serviceOnly' => true], ['pageSize' => 101], ['sort' => 'secret_hash'], ['status' => 'invalid']] as $invalid) {
+			$database = new RepositoryTestDatabase();
+			try {
+				(new DatabaseCredentialRepository($database))->listByOwner('42', array_replace($query, $invalid));
+				self::fail('Invalid personal credential page must be rejected.');
+			} catch (\InvalidArgumentException $exception) {
+				self::assertSame([], $database->scalarQueries);
+				self::assertSame([], $database->multiQueries);
+			}
+		}
+	}
+
 	public function testMissingCredentialsAreNotRehydratedOrMutated(): void {
 		$database = new RepositoryTestDatabase();
 		$repository = new DatabaseCredentialRepository($database);

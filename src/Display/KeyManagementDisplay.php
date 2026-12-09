@@ -127,10 +127,11 @@ final class KeyManagementDisplay implements IDisplay {
 			$this->assetResolver->resolve('plugin/KeyHarbor/assets/keyharbor/keyharbor.css')
 		);
 		$this->view->assign(
-			'scriptUrl',
-			$this->assetResolver->resolve('plugin/KeyHarbor/assets/keyharbor/keymanagement.js')
+			'gridJsUrl',
+			$this->assetResolver->resolve('plugin/ClientStack/assets/modulargrid/index.js')
 		);
 
+		$this->view->assign('gridCssUrl', $this->assetResolver->resolve('plugin/ClientStack/assets/modulargrid/styles/modulargrid.css'));
 		$this->view->assign('dialogCssUrl', $this->assetResolver->resolve('plugin/ClientStack/assets/modulardialog/styles/modulardialog.css'));
 		$this->view->assign('dialogJsUrl', $this->assetResolver->resolve('plugin/ClientStack/assets/modulardialog/index.js'));
 
@@ -191,7 +192,24 @@ final class KeyManagementDisplay implements IDisplay {
 		$mode = $this->readString($payload, 'mode', 'list');
 
 		if ($mode === 'list') {
+			foreach (['search', 'status', 'sort', 'direction'] as $key) {
+				if (array_key_exists($key, $payload) && !is_string($payload[$key])) {
+					throw new InvalidArgumentException('Invalid credential query option: ' . $key);
+				}
+			}
 			$user = $this->managementService->getCurrentUser();
+			$now = time();
+			$total = null;
+			$credentials = $this->managementService->listForCurrentUser([
+				'page' => $this->readPageNumber($payload, 'page', 1),
+				'pageSize' => $this->readPageNumber($payload, 'pageSize', 50),
+				'search' => $this->readString($payload, 'search'),
+				'status' => $this->readString($payload, 'status'),
+				'sort' => $this->readString($payload, 'sort', 'created_at') ?: 'created_at',
+				'direction' => $this->readString($payload, 'direction', 'desc') ?: 'desc',
+				'serviceOnly' => false,
+				'now' => $now
+			], $total);
 			return [
 				'ok' => true,
 				'profile' => $this->userToArray(
@@ -202,9 +220,10 @@ final class KeyManagementDisplay implements IDisplay {
 					fn(CredentialServiceDefinition $service): array => $service->toArray(),
 					$this->managementService->getAvailableServices()
 				),
+				'total' => $total,
 				'credentials' => array_map(
-					fn(ApiCredential $credential): array => $this->credentialToArray($credential),
-					$this->managementService->listForCurrentUser()
+					fn(ApiCredential $credential): array => $this->credentialToArray($credential, $now),
+					$credentials
 				)
 			];
 		}
@@ -283,8 +302,8 @@ final class KeyManagementDisplay implements IDisplay {
 	/**
 	 * @return array<string,mixed>
 	 */
-	private function credentialToArray(ApiCredential $credential): array {
-		$now = time();
+	private function credentialToArray(ApiCredential $credential, ?int $now = null): array {
+		$now ??= time();
 		$status = 'active';
 		if ($credential->isRevoked()) {
 			$status = 'revoked';
@@ -333,6 +352,15 @@ final class KeyManagementDisplay implements IDisplay {
 	/**
 	 * @param array<string,mixed> $payload
 	 */
+	private function readPageNumber(array $payload, string $key, int $default): int {
+		$value = $payload[$key] ?? $default;
+		if (!is_int($value) || $value < 1) {
+			throw new InvalidArgumentException('Invalid credential page number.');
+		}
+		return $value;
+	}
+
+	/** @param array<string,mixed> $payload */
 	private function readNullableTimestamp(array $payload, string $key): ?int {
 		$value = $payload[$key] ?? null;
 		if ($value === null || $value === '') {

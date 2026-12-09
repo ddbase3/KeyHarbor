@@ -125,9 +125,27 @@ The browser dialog cannot recover a token after it has been closed.
 Permission::for('system', 'admin')
 ```
 
-It provides a searchable overview of all credentials, owners, lifecycle state,
+It provides a searchable ModularGrid overview of all credentials, owners, lifecycle state,
 service grants and notification state. Administrators can revoke credentials,
-but cannot view or recover secret material.
+but cannot view or recover secret material. Both administrative tabs share the same
+borderless administrative grid, with add/reload/search/reset in the first grid zone, compact lifecycle filtering in the second zone, column menus,
+column visibility, reset, row actions and a single loaded-count/action-status footer.
+There are no KPI cards or page buttons. The existing JSON POST `mode=list` supports
+`page` (default 1), `pageSize` (default 50, maximum 100), `search`, `status`, `sort`
+and `direction`. It returns `credentials`, the existing service catalog and `total`
+(the filtered count before pagination). InfiniteScrollPlugin requests successive
+50-row pages. Search matches stored labels, identifiers, owner metadata and service IDs;
+service sorting uses the first stored service ID. The repository filters, counts and
+sorts in SQL with a stable credential-ID tie-breaker; only grants for the current page
+are hydrated. The existing feature and system administrator checks run on every page
+and mutation. The existing creation, editing, rotation, revocation and deletion
+operations use ModularDialog; unsuccessful mutations remain in the dialog. No browser
+confirmation or browser storage is used in these two tabs. The administration template uses
+the same instance-scoped inline initialization as MissionBay ServiceConfigGrid.
+The existing TabControl executes it after inserting the AJAX response. Each instance
+uses its own root ID and destroys its grid and dialogs and aborts requests when removed.
+There is no separately loaded administrator script. Remove the obsolete
+`assets/keyharbor/keyharboradmin.js` from deployments of earlier versions.
 
 The administration language files register:
 
@@ -518,18 +536,19 @@ under Credentials. No new navigation subsystem is used.
 
 `EncryptionProfileService` implements `Base3\CredentialFoundation\Api\IEncryptionProfileService`
 from CredentialFoundation and is registered in the KeyHarbor plugin through DI.
-All profile and assignment changes are authorized as `system/admin` operations
-and require AJAX JSON POST in the administration display. Providers are
-classmap-discoverable `IEncryptionTargetProvider` implementations from other
-plugins and enumerate real configured consumers with globally stable IDs.
-The current version adds the provider contract; consumer plugins must implement
-it to appear as selectable targets. The list is empty when none are installed.
+Profile changes require the existing `system/admin` and encryption feature authorization
+and AJAX JSON POST. The profile list uses the standard ClientStack ModularGrid,
+including server-mode InfiniteScrollPlugin (50 rows), and ModularDialog for editors
+and confirmations. It follows the accepted KeyHarbor administration tabs and the
+MissionBay Provider LLM reference. The template initializes its own AJAX instance,
+not a global script. The existing SettingsStore inventory is filtered and sorted
+before paging; no additional store or query path is introduced.
 
-Two named `ISettingsStore` groups hold the complete authoritative state:
-
-- `keyharbor_encryption_profiles`: name = stable profile ID, value = label,
-  ICrypt method, active `key_id`, and the map of source definitions under `keys`.
-- `keyharbor_encryption_targets`: name = stable target ID, value = `profile_id`.
+The authoritative profile definitions remain in `keyharbor_encryption_profiles`:
+name = stable profile ID, value = label, ICrypt method, active `key_id`, and the map
+of source definitions under `keys`. Consumers choose a profile ID in their own
+configuration via `IEncryptionProfileService::getProfileIds()` and resolve it
+through `getWriteKey()`. KeyHarbor no longer administers consumer assignments.
 
 A source definition supports exactly `fixed`, `configuration`, `env` or `file`.
 Environment and file sources resolve using BASE3 `IConfigValueResolver` at
@@ -582,12 +601,11 @@ For `env`, `file` and `configuration` key sources, operators add a new
 uniquely named source, then select it as active. KeyHarbor does not modify
 external secret files, environment variables or configuration values. These
 sources remain mutable outside KeyHarbor; external changes can still break
-historical decryption. Removing a consumer assignment does not prove that a
+historical decryption. Changing a consumer profile selection does not prove that a
 historical key is unused. KeyHarbor never scans consumers' data tables.
 
-Consumers persist method and key ID beside ciphertext. The active profile
-assignment determines only new writes; `getReadKey($method, $keyId)` finds
-previously configured keys independently of the current target assignment.
+Consumers persist method and key ID beside ciphertext. The selected profile determines only new writes; `getReadKey($method, $keyId)` finds
+previously configured keys independently of the current profile selection.
 Deleting key material outside KeyHarbor or changing external secret material
 may permanently make historical data unreadable. KeyHarbor cannot determine
 whether a key is still needed by arbitrary external data. Persisted profiles
@@ -595,32 +613,47 @@ and keys are protected from deletion through the application, but the SettingsSt
 backend and the KeyHarbor master key still require reliable backups and
 access control according to deployment-specific retention policies.
 
-MissionBay database-memory presets are now discovered through the shared
-provider and lookup contracts. Encryption assignments are configured only in
-KeyHarbor, without local encryption settings on the memory resource. Historical
-ciphertext still requires its original key material; the integration does not
-rewrite existing encrypted data.
+MissionBay database-memory component presets expose an optional `encryptionprofile`
+field through the existing schema-driven component preset editor. The empty
+selection explicitly disables encryption for new writes. MissionBay conversation
+migration 002 transfers existing `keyharbor_encryption_targets` assignments into
+those presets and removes the obsolete records only after verification. Existing
+ciphertext, profiles and historical keys are not rewritten. See MissionBay's
+conversation-storage migration documentation for upgrade and restoration steps.
 
 ## Embedded administration page headings
 
-All three KeyHarbor administration views (personal credential management, administrator credential
-management and encryption profiles) render their intro/action bar as a neutral `.keyharbor-hero`
-`<div>`, with the localized page title as `<h2>` instead of a nested `<header>`/`<h1>`.
-The surrounding BASE3 admin tab owns the page structure. No extra ARIA landmarks are introduced.
-Nested `<header class="keyharbor-dialog-header">` elements remain unchanged: they label
-individual modal dialogs and are not the embedded page intro.
+All four KeyHarbor views render one localized `<h3>` and a lead paragraph above
+ModularGrid; action controls are grid toolbar contributions. The heading,
+description, layout, spacing, menus, cells and dialog presentation follow the
+MissionBay Provider LLM `ServiceConfigGrid.php` reference. The BASE3 tab owns
+navigation and page structure. No extra ARIA landmarks are introduced. The
+personal, administrator and service-administrator workflows are unchanged.
 
-The shared stylesheet preserves the old hero title typography for `<h2>` throughout KeyHarbor.
-Service-credential controls, encryption-profile controls, AJAX action attributes, dialog markup,
-asset loading, access checks and service APIs are unchanged. No new translations or data flows are
-introduced by this markup-only update.
+The `KeyHarborAdministrationDisplayTest` and `AjaxOnlyUiTest` cover the templates in all 12 locales, normal and error states, and the shared grid/dialog wiring. `DatabaseCredentialQueryBoundariesTest` and `KeyHarborDisplayEndpointsTest` cover SQL query boundaries, pagination, list scope and authorization.
 
-Run the standalone KeyHarbor hero regression test (including 12 locale catalogs, normal and
-error states, and existing dialog/action semantics):
+`test/Display/KeyHarborAdministrationGridBrowserTest.py` compares all three credential views and encryption profiles with the MissionBay LLM template using the actual ClientStack and host styles. It runs ten independent scenarios (all four tabs in each), including both deployed/development grid assets, different CSS load orders, German/English, desktop/mobile, empty and short lists. It uses isolated simulated AJAX responses and clipboard writes, so it is not a live database or native authorization integration test. Run with PHP CLI, Chromium and Python Playwright installed, from an XRM checkout containing MissionBay, ClientStack and Base3Template:
 
 ```sh
-php plugin/KeyHarbor/test/Display/EncryptionProfilesHeaderSmoke.php
+python plugin/KeyHarbor/test/Display/KeyHarborAdministrationGridBrowserTest.py
 ```
+
+The AJAX lifecycle regression test uses the actual ClientStack TabControl template:
+
+```sh
+python plugin/KeyHarbor/test/Display/KeyHarborAdministrationTabBrowserTest.py
+```
+
+Set `CHROMIUM_EXECUTABLE` and `KEYHARBOR_BROWSER_OUTPUT` if needed. Results and screenshots are written outside the application tree by default.
+
+The encryption migration integration smoke and existing component preset editor tests use the XRM checkout, PHP CLI, Sodium and the same browser dependencies:
+
+```sh
+php plugin/KeyHarbor/test/Integration/MemoryEncryptionProfileMigrationSmoke.php
+python plugin/KeyHarbor/test/Integration/MemoryEncryptionProfilePresetBrowserTest.py
+```
+
+The smoke uses a temporary real JsonSettingsStore and SodiumCrypt with existing conversation database and authorization fixtures. The browser test obtains the profile enum from the real resource and opens the existing component preset editor; only AJAX responses are simulated. Neither test replaces live MySQL or host-authorization verification.
 
 ## Resource constraint grant draft (phase 1 integration pending)
 
@@ -665,3 +698,9 @@ no alternate CORS service, authorization engine or credential state store.
 ## Historical migration readiness
 
 The existing migration classes in this plugin now implement the independent `ILegacyDatabaseMigration` marker and declare `down(): void` that throws `MigrationException('Not implemented')`. This is not a working reverse migration. Existing `up()` behavior, migration identities, versions, and providers are unchanged. The BASE3 runner skips only the stored checksum comparison for already-applied marked migrations; unapplied migrations still run forward and are recorded in `base3_migrations`. No database data or historical records are modified by this source update. The marker may be removed after the stored checksum has been deliberately reconciled with the final unmarked source file.
+
+## Personal credential ModularGrid migration
+
+`KeyManagementDisplay` uses the same standard zones, control styles, 50-record server-side infinite scrolling and instance-scoped ModularDialog lifecycle as the accepted administration views. It retains the existing AJAX JSON POST `list`, `create`, `update`, `rotate`, `revoke` and `delete` operations. List accepts `page`, `pageSize`, `search`, `status`, `sort` and `direction` and returns `credentials`, `total`, `services` and `profile`. The native owner is always obtained from the authenticated user; client-supplied owner or service scope cannot alter it. `DatabaseCredentialRepository` shares its single count/page query implementation between owner and administrator listing, with the owner and user-subject predicates applied before count and pagination. No schema change is required.
+
+Personal edit/create retains immutable authentication mode for existing credentials, expiry and notification validation, service grants (including removal of unavailable grants), HTTP examples for bearer and signed requests, and one-time token presentation/copy. Cancel, pending/failure, and revoked/expired action restrictions remain. The personal tab initializes from its unique PHP-rendered fragment on every AJAX load and destroys its grid, dialogs and pending requests on removal. Remove the obsolete `keymanagement.js` using `sh plugin/KeyHarbor/REMOVE-LEGACY-KEYMANAGEMENT-JS.sh` from the XRM root after extraction. The script is idempotent and refuses to delete an unknown modified file. Encryption profiles and the accepted administration workflows are not replaced.

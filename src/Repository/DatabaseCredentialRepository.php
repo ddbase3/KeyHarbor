@@ -64,18 +64,74 @@ final class DatabaseCredentialRepository implements ICredentialRepository {
 		);
 	}
 
-	public function listByOwner(int|string $ownerUserId): array {
-		return $this->getMany(
-			'SELECT * FROM ' . self::TABLE_KEY .
-			' WHERE subject_type=\'user\' AND owner_user_id=' . $this->quote((string)$ownerUserId) .
-			' ORDER BY created_at DESC, id ASC'
-		);
+	public function listByOwner(int|string $ownerUserId, ?array $query = null, ?int &$total = null): array {
+		if ($query !== null && ($query['serviceOnly'] ?? null) !== false) {
+			throw new \InvalidArgumentException('Owner queries cannot select service subjects.');
+		}
+		return $this->listCredentials($query, $total, (string)$ownerUserId);
 	}
 
-	public function listAll(): array {
-		return $this->getMany(
-			'SELECT * FROM ' . self::TABLE_KEY . ' ORDER BY created_at DESC, id ASC'
-		);
+	public function listAll(?array $query = null, ?int &$total = null): array {
+		return $this->listCredentials($query, $total, null);
+	}
+
+	private function listCredentials(?array $query, ?int &$total, ?string $ownerUserId): array {
+		$this->database->connect();
+		$conditions = $ownerUserId === null ? [] : ["subject_type='user'", 'owner_user_id=' . $this->quote($ownerUserId)];
+		$where = $conditions === [] ? '' : ' WHERE ' . implode(' AND ', $conditions);
+		$order = 'created_at DESC, id ASC';
+		$limit = '';
+		if ($query !== null) {
+			$page = $query['page'] ?? null;
+			$pageSize = $query['pageSize'] ?? null;
+			$now = $query['now'] ?? null;
+			if (!is_int($page) || !is_int($pageSize) || !is_int($now) ||
+				$page < 1 || $pageSize < 1 || $pageSize > 100 || $page > intdiv(PHP_INT_MAX, $pageSize) || $now < 1) {
+				throw new \InvalidArgumentException('Invalid credential page or timestamp.');
+			}
+			if (!is_bool($query['serviceOnly'] ?? null) || !is_string($query['search'] ?? null) ||
+				!is_string($query['status'] ?? null) || !is_string($query['sort'] ?? null) || !is_string($query['direction'] ?? null)) {
+				throw new \InvalidArgumentException('Invalid credential query options.');
+			}
+			$status = "CASE WHEN revoked_at IS NOT NULL THEN 'revoked' WHEN expires_at IS NOT NULL AND expires_at <= " . $now . " THEN 'expired' ELSE 'active' END";
+			if ($query['serviceOnly']) {
+				$conditions[] = "subject_type='service'";
+			}
+			if ($query['status'] !== '') {
+				if (!in_array($query['status'], ['active', 'expired', 'revoked'], true)) {
+					throw new \InvalidArgumentException('Invalid credential status.');
+				}
+				$conditions[] = '(' . $status . ')=' . $this->quote($query['status']);
+			}
+			if ($query['search'] !== '') {
+				$needle = 'LOWER(' . $this->quote($query['search']) . ')';
+				$conditions[] = '(LOCATE(' . $needle . ", LOWER(CONCAT_WS(' ', label, public_id, owner_user_id, owner_userid, owner_name, notification_address, subject_type, subject_id))) > 0" .
+					' OR EXISTS (SELECT 1 FROM ' . self::TABLE_GRANT . ' g WHERE g.credential_id=' . self::TABLE_KEY . '.id AND LOCATE(' . $needle . ', LOWER(g.service_id)) > 0))';
+			}
+			$sortFields = [
+				'created_at' => 'created_at', 'label' => 'label', 'public_id' => 'public_id',
+				'subject_id' => 'subject_id', 'owner_name' => 'owner_name', 'owner_login' => 'owner_userid',
+				'owner_user_id' => 'owner_user_id', 'notification_address' => 'notification_address',
+				'status' => $status, 'expires_at' => 'expires_at', 'auth_mode' => 'hmac_enabled',
+				'service_ids' => '(SELECT MIN(g.service_id) FROM ' . self::TABLE_GRANT . ' g WHERE g.credential_id=' . self::TABLE_KEY . '.id)'
+			];
+			if (!isset($sortFields[$query['sort']]) || !in_array($query['direction'], ['asc', 'desc'], true)) {
+				throw new \InvalidArgumentException('Invalid credential sort order.');
+			}
+			$where = $conditions === [] ? '' : ' WHERE ' . implode(' AND ', $conditions);
+			$order = $sortFields[$query['sort']] . ' ' . strtoupper($query['direction']) . ', id ASC';
+			$limit = ' LIMIT ' . $pageSize . ' OFFSET ' . (($page - 1) * $pageSize);
+			$count = $this->database->scalarQuery('SELECT COUNT(*) FROM ' . self::TABLE_KEY . $where);
+			if (!is_numeric($count) || (int)$count < 0) {
+				throw new \UnexpectedValueException('Invalid credential count.');
+			}
+			$total = (int)$count;
+		}
+		$rows = $this->getMany('SELECT * FROM ' . self::TABLE_KEY . $where . ' ORDER BY ' . $order . $limit);
+		if ($query === null) {
+			$total = count($rows);
+		}
+		return $rows;
 	}
 
 	public function update(ApiCredential $credential): bool {

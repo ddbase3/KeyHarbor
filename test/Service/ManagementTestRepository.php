@@ -68,15 +68,38 @@ final class ManagementTestRepository implements ICredentialRepository {
 		return $credential;
 	}
 
-	public function listByOwner(int|string $ownerUserId): array {
-		return array_values(array_filter(
+	public function listByOwner(int|string $ownerUserId, ?array $query = null, ?int &$total = null): array {
+		$rows = array_values(array_filter(
 			$this->credentials,
 			fn(ApiCredential $credential): bool => !$credential->isServiceCredential() && $credential->getOwnerUserId() === (string)$ownerUserId
 		));
+		return $this->filterRows($rows, $query, $total);
 	}
 
-	public function listAll(): array {
-		return array_values($this->credentials);
+	public function listAll(?array $query = null, ?int &$total = null): array {
+		return $this->filterRows(array_values($this->credentials), $query, $total);
+	}
+
+	private function filterRows(array $rows, ?array $query, ?int &$total): array {
+		if ($query !== null) {
+			$rows = array_values(array_filter($rows, static function(ApiCredential $credential) use ($query): bool {
+				if ($query['serviceOnly'] && !$credential->isServiceCredential()) { return false; }
+				$status = $credential->isRevoked() ? 'revoked' : ($credential->isExpired($query['now']) ? 'expired' : 'active');
+				if ($query['status'] !== '' && $query['status'] !== $status) { return false; }
+				return $query['search'] === '' || stripos(implode(' ', [
+					$credential->getLabel(), $credential->getPublicId(), $credential->getOwnerUserId(), $credential->getOwnerLogin(),
+					$credential->getOwnerName(), $credential->getNotificationAddress(), $credential->getSubject()->getType(),
+					$credential->getSubject()->getId(), ...$credential->getServiceIds()
+				]), $query['search']) !== false;
+			}));
+			if ($query['sort'] === 'label') {
+				usort($rows, static fn(ApiCredential $a, ApiCredential $b): int => ($query['direction'] === 'asc' ? 1 : -1) * strcasecmp($a->getLabel(), $b->getLabel()) ?: strcmp($a->getId(), $b->getId()));
+			}
+			$total = count($rows);
+			return array_slice($rows, ($query['page'] - 1) * $query['pageSize'], $query['pageSize']);
+		}
+		$total = count($rows);
+		return $rows;
 	}
 
 	public function update(ApiCredential $credential): bool {

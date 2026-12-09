@@ -50,8 +50,7 @@
 	box-shadow: none;
 }
 
-.keyharbor-hero > div:first-child,
-.keyharbor-card-title {
+.keyharbor-hero > div:first-child {
 	min-width: 0;
 }
 
@@ -135,7 +134,6 @@
 .keyharbor-field input:focus-visible,
 .keyharbor-field select:focus-visible,
 .keyharbor-switch-row input:focus-visible,
-.keyharbor-service-option input:focus-visible,
 .keyharbor-token:focus-visible {
 	outline: 2px solid var(--kh-focus);
 	outline-offset: 2px;
@@ -199,57 +197,6 @@
 	line-height: 1;
 }
 
-.keyharbor-toolbar {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	gap: 12px;
-	margin: 12px 0;
-	padding: 8px 0;
-	border-bottom: 1px solid var(--kh-border);
-}
-
-.keyharbor-profile {
-	display: flex;
-	align-items: center;
-	gap: 8px;
-	min-width: 0;
-}
-
-.keyharbor-profile span:last-child {
-	display: flex;
-	min-width: 0;
-	flex-direction: column;
-	gap: 1px;
-}
-
-.keyharbor-profile strong,
-.keyharbor-profile small {
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-}
-
-.keyharbor-profile small {
-	color: var(--kh-muted);
-	font-size: 12px;
-}
-
-.keyharbor-profile-avatar {
-	display: inline-flex;
-	align-items: center;
-	justify-content: center;
-	flex: 0 0 auto;
-	width: 32px;
-	height: 32px;
-	border: 1px solid var(--kh-border);
-	border-radius: 4px;
-	background: #f4f7fb;
-	color: #444;
-	font-size: 12px;
-	font-weight: 600;
-}
-
 .keyharbor-alert {
 	display: flex;
 	align-items: flex-start;
@@ -296,45 +243,6 @@
 	color: var(--kh-muted);
 	font-size: 13px;
 }
-
-.keyharbor-grid {
-	display: grid;
-	grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-	gap: 8px;
-}
-
-.keyharbor-card {
-	display: flex;
-	min-width: 0;
-	flex-direction: column;
-	gap: 12px;
-	padding: 12px;
-	border: 1px solid var(--kh-border);
-	border-radius: 4px;
-	background: var(--kh-surface);
-	box-shadow: none;
-}
-
-.keyharbor-card:hover {
-	background: #fcfcfc;
-}
-
-.keyharbor-card-header {
-	display: flex;
-	align-items: flex-start;
-	justify-content: space-between;
-	gap: 8px;
-}
-
-.keyharbor-card-title h2 {
-	margin: 0;
-	font-size: 15px;
-	font-weight: 600;
-	line-height: 1.3;
-	word-break: break-word;
-}
-
-.keyharbor-card-title code,
 .keyharbor-table code {
 	display: inline-block;
 	max-width: 100%;
@@ -342,89 +250,6 @@
 	color: var(--kh-muted);
 	font-size: 12px;
 	word-break: break-all;
-}
-
-.keyharbor-badge {
-	display: inline-flex;
-	align-items: center;
-	min-height: 22px;
-	padding: 2px 7px;
-	border: 1px solid var(--kh-border);
-	border-radius: 999px;
-	background: #fafafa;
-	color: #555;
-	font-size: 11px;
-	font-weight: 600;
-	line-height: 1.2;
-	white-space: nowrap;
-}
-
-.keyharbor-badge-active {
-	border-color: #b7d8c1;
-	background: var(--kh-success-bg);
-	color: var(--kh-success);
-}
-
-.keyharbor-badge-expired {
-	border-color: #ead7aa;
-	background: var(--kh-warning-bg);
-	color: var(--kh-warning);
-}
-
-.keyharbor-badge-revoked {
-	border-color: #e0b9b9;
-	background: var(--kh-danger-bg);
-	color: var(--kh-danger);
-}
-
-.keyharbor-meta {
-	display: grid;
-	grid-template-columns: repeat(2, minmax(0, 1fr));
-	gap: 8px 12px;
-	margin: 0;
-}
-
-.keyharbor-meta div {
-	min-width: 0;
-}
-
-.keyharbor-meta dt {
-	margin: 0 0 2px;
-	color: var(--kh-muted);
-	font-size: 12px;
-	font-weight: 600;
-	line-height: 1.2;
-}
-
-.keyharbor-meta dd {
-	margin: 0;
-	font-size: 13px;
-	line-height: 1.35;
-	word-break: break-word;
-}
-
-.keyharbor-service-chips {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 4px;
-}
-
-.keyharbor-chip {
-	display: inline-flex;
-	align-items: center;
-	gap: 4px;
-	padding: 3px 7px;
-	border: 1px solid var(--kh-border);
-	border-radius: 999px;
-	background: #fafafa;
-	color: #444;
-	font-size: 12px;
-	line-height: 1.25;
-}
-
-.keyharbor-chip-unavailable {
-	border-style: dashed;
-	color: var(--kh-warning);
 }
 
 .keyharbor-card-actions {
@@ -448,12 +273,6 @@
 	font-size: 13px;
 }
 
-.keyharbor-empty-icon {
-	margin-bottom: 4px;
-	color: var(--kh-muted);
-	font-size: 24px;
-}
-
 /* Modal layout, scrolling and focus are owned by ClientStack ModularDialog. */
 
 .keyharbor-field {
@@ -468,16 +287,14 @@
 	min-width: 120px;
 }
 
-.keyharbor-field > span,
-.keyharbor-service-fieldset legend {
+.keyharbor-field > span {
 	color: #444;
 	font-size: 12px;
 	font-weight: 600;
 	line-height: 1.2;
 }
 
-.keyharbor-field small,
-.keyharbor-service-fieldset p {
+.keyharbor-field small {
 	margin: 0;
 	color: var(--kh-muted);
 	font-size: 12px;
@@ -514,9 +331,6 @@
 	gap: 12px;
 }
 
-.keyharbor-encryption .keyharbor-form-row {
-	grid-template-columns: repeat(2, minmax(0, 1fr));
-}
 
 .keyharbor-switch-row {
 	display: flex;
@@ -535,58 +349,9 @@
 	margin: 0;
 }
 
-.keyharbor-service-fieldset {
-	margin: 2px 0 0;
-	padding: 12px;
-	border: 1px solid var(--kh-border);
-	border-radius: 4px;
-}
-
-.keyharbor-service-fieldset p {
-	margin: 4px 0 10px;
-}
-
 .keyharbor-service-list {
 	display: grid;
 	gap: 6px;
-}
-
-.keyharbor-service-option {
-	display: grid;
-	grid-template-columns: auto minmax(0, 1fr);
-	gap: 2px 8px;
-	padding: 8px;
-	border: 1px solid var(--kh-border);
-	border-radius: 4px;
-	background: var(--kh-surface);
-	cursor: pointer;
-}
-
-.keyharbor-service-option:hover {
-	background: #f5f5f5;
-}
-
-.keyharbor-service-option input {
-	grid-row: span 2;
-	width: 16px;
-	height: 16px;
-	margin: 2px 0 0;
-}
-
-.keyharbor-service-option strong {
-	font-size: 13px;
-	font-weight: 600;
-	line-height: 1.3;
-}
-
-.keyharbor-service-option small {
-	color: var(--kh-muted);
-	font-size: 12px;
-}
-
-.keyharbor-service-option-unavailable {
-	border-style: dashed;
-	background: var(--kh-warning-bg);
 }
 
 .keyharbor-token {
@@ -610,49 +375,6 @@
 	min-height: 18px;
 	color: var(--kh-success);
 	font-size: 12px;
-}
-
-.keyharbor-admin-summary {
-	display: grid;
-	grid-template-columns: repeat(4, minmax(0, 1fr));
-	gap: 8px;
-	margin: 12px 0 8px;
-}
-
-.keyharbor-summary-card {
-	padding: 10px 12px;
-	border: 1px solid var(--kh-border);
-	border-radius: 4px;
-	background: var(--kh-surface);
-}
-
-.keyharbor-summary-card strong {
-	display: block;
-	font-size: 18px;
-	font-weight: 600;
-	line-height: 1.25;
-}
-
-.keyharbor-summary-card span {
-	color: var(--kh-muted);
-	font-size: 12px;
-	line-height: 1.3;
-}
-
-.keyharbor-admin-filters {
-	display: flex;
-	align-items: flex-end;
-	gap: 8px;
-	margin: 8px 0 12px;
-}
-
-.keyharbor-admin-filters .keyharbor-field {
-	flex: 1 1 260px;
-	margin: 0;
-}
-
-.keyharbor-admin-filters .keyharbor-field-compact {
-	flex: 0 1 220px;
 }
 
 .keyharbor-table-wrap {
@@ -718,21 +440,8 @@
 	padding: 4px 8px;
 }
 
-.keyharbor-owner {
-	display: flex;
-	min-width: 0;
-	flex-direction: column;
-	gap: 1px;
-}
-
-.keyharbor-owner small {
-	color: var(--kh-muted);
-	font-size: 12px;
-}
-
 @media (max-width: 840px) {
-	.keyharbor-hero,
-	.keyharbor-toolbar {
+	.keyharbor-hero {
 		align-items: stretch;
 		flex-direction: column;
 	}
@@ -740,61 +449,16 @@
 	.keyharbor-hero-actions {
 		width: 100%;
 	}
-
-	.keyharbor-admin-summary {
-		grid-template-columns: repeat(2, minmax(0, 1fr));
-	}
-
-	.keyharbor-admin-filters {
-		align-items: stretch;
-		flex-direction: column;
-	}
-
-	.keyharbor-admin-filters .keyharbor-field,
-	.keyharbor-admin-filters .keyharbor-field-compact {
-		width: 100%;
-		flex-basis: auto;
-	}
 }
 
 @media (max-width: 640px) {
-	.keyharbor-grid,
-	.keyharbor-form-row,
-	.keyharbor-encryption .keyharbor-form-row,
-	.keyharbor-admin-summary,
-	.keyharbor-meta {
+	.keyharbor-form-row {
 		grid-template-columns: 1fr;
 	}
 
 	.keyharbor-card-actions .keyharbor-button {
 		flex: 1 1 auto;
 	}
-}
-
-/* Managed encryption uses the existing KeyHarbor administration controls. */
-.keyharbor-encryption-targets { margin-top: 28px; }
-.keyharbor-encryption-targets h2 { margin: 0 0 6px; font-size: 18px; }
-.keyharbor-encryption-key { padding: 12px; border: 1px solid var(--kh-border); border-radius: 5px; margin: 12px 0; }
-.keyharbor-encryption-key-header { display: flex; align-items: flex-start; flex-wrap: wrap; gap: 10px; }
-.keyharbor-encryption-key-header .keyharbor-field { flex: 1 1 175px; }
-.keyharbor-encryption-key-details { display: flex; flex-wrap: wrap; gap: 10px; }
-.keyharbor-encryption-key-details .keyharbor-field { flex: 1 1 180px; }
-.keyharbor-encryption-note, .keyharbor-encryption-id { display: block; color: var(--kh-muted); font-size: 12px; }
-.keyharbor-encryption-select { width: 100%; min-height: 34px; padding: 5px 8px; border: 1px solid var(--kh-border-strong); border-radius: 4px; }
-.keyharbor-encryption-select:focus-visible { outline: 2px solid var(--kh-focus); outline-offset: 2px; }
-
-/* Service credential editor reuses KeyHarbor dialog and focus styles. */
-[data-service-operations] > fieldset {
-	margin: 10px 0;
-	padding: 10px;
-	border: 1px solid var(--kh-border);
-	border-radius: 4px;
-}
-[data-service-operations] > fieldset > legend {
-	font-weight: 600;
-}
-[data-service-operations] .keyharbor-service-option {
-	margin: 6px 0;
 }
 
 /* Service-specific HTTP invocation details use provider-owned metadata. */
@@ -815,11 +479,54 @@
 .keyharbor-endpoint-example {
 	padding: 10px;
 	margin: 8px 0 0;
-	background: var(--kh-surface-subtle);
-	border: 1px solid var(--kh-border);
+	background: #fafafa;
+	border: 1px solid #e2e2e2;
 	border-radius: 4px;
 	white-space: pre-wrap;
 	overflow-wrap: anywhere;
 	user-select: text;
 	font-size: 12px;
 }
+
+/* Credential administration configures the shared grid and dialog components. */
+.keyharbor-credential-admin .keyharbor-credential-add {
+	background: #2f5d91;
+	border-color: #2f5d91;
+	color: #fff;
+}
+.keyharbor-credential-admin .keyharbor-credential-add:hover:not(:disabled) { background: #284f7c; }
+.keyharbor-credential-cell { display: grid; gap: 3px; min-width: 0; overflow-wrap: anywhere; }
+.keyharbor-credential-cell > small { color: #555; }
+.keyharbor-credential-form fieldset {
+	border: 1px solid #cfcfcf;
+	border-radius: 4px;
+	padding: 12px;
+	margin: 0 0 12px;
+	min-width: 0;
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 12px;
+}
+.keyharbor-credential-form legend { font-weight: 600; padding: 0 5px; }
+.keyharbor-credential-form label { display: block; margin: 0; min-width: 0; }
+.keyharbor-credential-form label > span { display: block; margin-bottom: 5px; font-size: 12px; font-weight: 600; }
+.keyharbor-credential-form label > input:not([type="checkbox"]), .keyharbor-credential-form select, .keyharbor-credential-form textarea {
+	box-sizing: border-box;
+	width: 100%;
+	min-width: 0;
+	margin: 0;
+	border: 1px solid #777;
+	border-radius: 4px;
+	background: #fff;
+	color: #222;
+	font: inherit;
+	padding: 7px 9px;
+}
+.keyharbor-credential-form input[readonly], .keyharbor-credential-form input:disabled, .keyharbor-credential-form select:disabled { background: #f2f2f2; }
+.keyharbor-credential-form .keyharbor-credential-checkbox { display: flex; align-items: center; gap: 8px; }
+.keyharbor-credential-form .keyharbor-credential-checkbox > span { margin: 0; }
+.keyharbor-credential-full { grid-column: 1 / -1; }
+.keyharbor-credential-form .keyharbor-credential-hint { color: #555; font-size: 12px; margin: 0; overflow-wrap: anywhere; }
+.keyharbor-credential-form textarea { min-height: 8em; resize: vertical; }
+.keyharbor-credential-admin [data-status][data-error="1"] { color: #991b1b; }
+@media (max-width: 620px) { .keyharbor-credential-form fieldset { grid-template-columns: minmax(0, 1fr); } }

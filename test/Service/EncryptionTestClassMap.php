@@ -26,8 +26,6 @@ use Base3\CoreFoundation\Crypt\Api\ICrypt;
 use Base3\CoreFoundation\Settings\Api\ISettingsStore;
 use Base3\CoreFoundation\Usermanager\Api\IUsermanager;
 use Base3\CoreFoundation\Usermanager\User;
-use Base3\CredentialFoundation\Api\IEncryptionTargetProvider;
-use Base3\CredentialFoundation\Dto\EncryptionTargetDefinition;
 use InvalidArgumentException;
 use Base3\KeyHarbor\Api\ICredentialRepository;
 use Base3\KeyHarbor\Exception\CredentialHmacConfigurationException;

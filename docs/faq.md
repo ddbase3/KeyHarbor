@@ -336,19 +336,20 @@ See [PRIVACY.md](../PRIVACY.md).
 
 ## How does the encryption profile administration work?
 
-The `encryptionprofilesdisplay` BASE3 administration page manages profiles,
-key sources and assignments within a single interface. It reuses the existing
-KeyHarbor styles, requires system administrator authorization and does not
-modify the API credential administration pages. Only discovered providers of
-`IEncryptionTargetProvider` can receive new assignments. No consumer data
-stores are inspected to decide whether a historical key is safe to delete.
+The `encryptionprofilesdisplay` BASE3 administration page manages profiles and
+key sources using ModularGrid with infinite scrolling and ModularDialog. It
+requires the existing system administrator and encryption feature permissions.
+Consumers choose their profile through their own configuration; for MissionBay
+this is the optional `encryptionprofile` selection on the database-memory
+component preset. Existing assignments are migrated to that field.
 
-Profiles and assignments are held in `ISettingsStore`. A fixed secret is
-protected using the same deployment master key as HMAC secrets. `env`, `file`
-and `configuration` sources keep only their source descriptions in settings.
-Decryption looks up a globally unique historical key ID and stored method;
-it is independent of the current target assignment. Losing an old key can
-permanently prevent decryption of existing data.
+Profiles remain in `ISettingsStore`. A fixed secret is protected using the same
+deployment master key as HMAC secrets. `env`, `file` and `configuration` sources
+keep only their source descriptions in settings. Decryption looks up a globally
+unique historical key ID and stored method independently of the current profile
+selection. Losing an old key can permanently prevent decryption of existing data.
+No consumer data stores are inspected to decide whether a historical key is safe
+to delete.
 
 ## Do I need to enter a secret when creating a fixed encryption key?
 

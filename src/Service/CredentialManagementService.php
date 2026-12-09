@@ -79,19 +79,30 @@ final class CredentialManagementService {
 	}
 
 	/**
-	 * @return array<int,ApiCredential>
+	 * List credentials belonging to the authenticated native user only.
+	 * @param array|null $query Repository listing options (ICredentialRepository::listByOwner).
+	 * @param int|null $total Receives the filtered count before pagination.
+	 * @return array<int,ApiCredential> Owned user credentials; no service subjects.
+	 * @throws CredentialManagementException If no authenticated user exists.
+	 * @throws \Throwable On invalid query or storage failure.
+	 * No storage changes occur. The owner is obtained from trusted context, never the request.
 	 */
-	public function listForCurrentUser(): array {
+	public function listForCurrentUser(?array $query = null, ?int &$total = null): array {
 		$user = $this->getCurrentUser();
-		return $this->repository->listByOwner((string)$user->id);
+		return $this->repository->listByOwner((string)$user->id, $query, $total);
 	}
 
 	/**
+	 * Return credentials only after the existing system administrator decision.
+	 * @param array{page:int,pageSize:int,search:string,status:string,sort:string,direction:string,serviceOnly:bool,now:int}|null $query Repository listing options.
+	 * @param int|null $total Receives the count before pagination.
 	 * @return array<int,ApiCredential>
+	 * @throws CredentialManagementException If administrative access is denied.
+	 * @throws \Throwable If the repository rejects the query or storage fails.
 	 */
-	public function listAllForAdmin(): array {
+	public function listAllForAdmin(?array $query = null, ?int &$total = null): array {
 		$this->requireAdmin();
-		return $this->repository->listAll();
+		return $this->repository->listAll($query, $total);
 	}
 
 	/**

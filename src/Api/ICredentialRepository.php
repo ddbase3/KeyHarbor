@@ -69,19 +69,26 @@ interface ICredentialRepository {
 	/**
 	 * List user-subject credentials managed by a trusted current user.
 	 * @param int|string $ownerUserId Trusted current user id.
+	 * @param array{page:int,pageSize:int,search:string,status:string,sort:string,direction:string,serviceOnly:bool,now:int}|null $query Same paging and filtering contract as listAll; serviceOnly must be false for an owner list. Null preserves the complete owner list.
+	 * @param int|null $total Receives the count of matching owned user credentials before pagination.
 	 * @return array<int,ApiCredential> User credentials only, or empty list.
+	 * @throws \InvalidArgumentException For invalid paging, filtering or sorting options.
 	 * @throws \Throwable If storage is unavailable.
 	 * Invariant: service-subject credentials are never returned to personal management.
 	 */
-	public function listByOwner(int|string $ownerUserId): array;
+	public function listByOwner(int|string $ownerUserId, ?array $query = null, ?int &$total = null): array;
 
 	/**
-	 * List all credentials for a separately authorized administration operation.
-	 * @return array<int,ApiCredential> All user and service subjects.
+	 * List credentials for a separately authorized administration operation.
+	 * @param array{page:int,pageSize:int,search:string,status:string,sort:string,direction:string,serviceOnly:bool,now:int}|null $query
+	 * Null retains the original complete listing. A query restricts the result to a bounded page (1 to 100 records), optionally to service subjects, with literal substring search and lifecycle filtering at the supplied timestamp. Sort fields are allowlisted; ties use ascending credential ID.
+	 * @param int|null $total Receives the filtered record count before pagination, or the complete count for a null query.
+	 * @return array<int,ApiCredential> Matching records, in requested order; an empty page is valid.
+	 * @throws \InvalidArgumentException For invalid query options.
 	 * @throws \Throwable If storage is unavailable.
-	 * Invariant: repository does not make the administrative authorization decision.
+	 * Invariant: repository does not make the administrative authorization decision; no storage changes occur.
 	 */
-	public function listAll(): array;
+	public function listAll(?array $query = null, ?int &$total = null): array;
 
 	/**
 	 * Replace a credential and its grants for an already authorized administrator.

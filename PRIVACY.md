@@ -374,13 +374,19 @@ expiry and deletion behavior is otherwise unaffected by this authorization refac
 
 ## Managed encryption profiles and access
 
-KeyHarbor also stores administrator-configured encryption profiles in
-`ISettingsStore` groups `keyharbor_encryption_profiles` and
-`keyharbor_encryption_targets`. Profile data consists of administrator-chosen
-IDs and labels, encryption method, active key ID, source definitions and
-consumer assignments. These labels and file/environment/configuration source
-names may contain organization-sensitive information and are visible only to
-users authorized for system administration through the new page.
+KeyHarbor stores administrator-configured encryption profiles in the
+`ISettingsStore` group `keyharbor_encryption_profiles`. Profile data consists of
+administrator-chosen IDs and labels, encryption method, active key ID and source
+definitions. Labels and file/environment/configuration source names can contain
+organization-sensitive information. These details remain protected by the existing
+system administration and encryption feature permissions. Only stable profile IDs
+are exposed to authorized component preset configuration through the existing schema.
+The selected ID is stored by the consumer; the obsolete KeyHarbor assignment group
+is removed after verified transfer by MissionBay conversation migration 002.
+Component preset permissions now govern selection; profile administration permissions
+are unchanged. Selecting no profile disables encryption for new writes only.
+The profile grid returns bounded pages of safe metadata, does not persist browser
+preferences or secrets, and destroys the dialog state on AJAX panel removal.
 
 A `fixed` secret is encrypted with the existing KeyHarbor HMAC master key using
 sodium secretbox and a random nonce before it is passed to `ISettingsStore`.
@@ -420,8 +426,7 @@ Migration 002 adds columns and backfills preexisting user credentials without ch
 
 ## Embedded administration headings (2026-10-27)
 
-The three KeyHarbor administration intro/action rows now use neutral `div` containers and
-localized `h2` headings within the host application's existing page hierarchy. Dialog headings
+All four views use one localized `h3` with the same structure as the provider LLM view. Dialog headings
 and their accessible names remain unchanged; no new ARIA landmarks are added. The markup change
 does not change the credential or encryption operations, transmitted data, storage, retention,
 recipients, or access-control decisions described above. Browser and screen-reader verification
@@ -429,7 +434,7 @@ remains necessary for the deployment; the standalone template test is not a WCAG
 
 ## ClientStack dialog integration (2026-10-27)
 
-The three existing KeyHarbor displays use the ClientStack ModularDialog runtime
+The four KeyHarbor displays use the ClientStack ModularDialog runtime
 for their browser dialogs. It owns the modal focus management, scrolling and
 close lifecycle. The existing KeyHarbor AJAX endpoints, server-side permissions,
 secret storage, processing purposes, retention and recipients are unchanged.
@@ -464,3 +469,11 @@ operator must assess the trust and data-recipient implications of the Origins
 it configures, in addition to any web-server/proxy logging and retention.
 See `docs/http-services-and-browser-cors.md` for the actual configuration and
 security boundaries. This documentation adds no KeyHarbor runtime processing.
+
+## Paginated credential administration
+
+The Administration and Service Credentials tabs share the existing administrator JSON endpoint. Each list request is independently authorized and includes search text, status, sort order and a bounded page number/size. Search may contain personal metadata such as owner names, logins, notification addresses and credential IDs; the server filters and counts the existing credential tables and returns only the requested page and the existing service catalog. The dedicated service list filters by service subject in the database. The same metadata and grant/constraint information as before are returned; secret hashes, encrypted secrets, nonces and tokens are excluded from the list JSON. The token remains available only on successful creation or rotation, is cleared from its dialog on close or view removal, and is copied only on the explicit user action. The grid and editors keep their data in memory, without localStorage or sessionStorage. The existing same-origin AJAX requests use `cache: no-store`; the instance-scoped template initializes after AJAX insertion, and removal of the view aborts pending requests, clears token/editor content and destroys its grid and dialogs. A delayed response cannot reopen a detached editor. Aborting a request cannot undo a completed mutation. No persistent table, recipient, external transfer or retention change is introduced. Host HTTP logging and cache behavior remain deployment responsibilities.
+
+### Personal credential list pagination and lifecycle
+
+The personal credential grid retrieves bounded pages (normally 50 records) through its existing same-origin AJAX JSON POST endpoint. Search and status filtering, sorting and count are evaluated in the same repository query implementation as administration but constrained in SQL to `subject_type=user` and the trusted current native owner ID. No request may choose a different owner or list technical subjects. List responses retain the current profile and service catalog and the existing credential metadata, not secret hashes, ciphertext, nonces or plaintext tokens. Search terms may contain user-entered personal metadata and are transmitted only to the existing host endpoint. Creation and rotation remain the only one-time plaintext-token responses; explicit copying transfers the value to the clipboard. The token and editor are cleared when closed or on tab removal. Instance removal aborts pending browser requests and destroys the grid and dialog; an already committed server mutation is not undone by an abort. The grid uses no persistent browser storage or extra recipient, database table or transfer. Server logging, backup and HTTP cache policies remain deployment responsibilities. No changes to encryption profile data processing or retention are introduced. Live host accessibility, native authorization and database integration remain separate verification requirements.

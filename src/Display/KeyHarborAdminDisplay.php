@@ -132,11 +132,9 @@ class KeyHarborAdminDisplay implements IDisplay {
 			'cssUrl',
 			$this->assetResolver->resolve('plugin/KeyHarbor/assets/keyharbor/keyharbor.css')
 		);
-		$this->view->assign(
-			'scriptUrl',
-			$this->assetResolver->resolve('plugin/KeyHarbor/assets/keyharbor/keyharboradmin.js')
-		);
 
+		$this->view->assign('gridCssUrl', $this->assetResolver->resolve('plugin/ClientStack/assets/modulargrid/styles/modulargrid.css'));
+		$this->view->assign('gridJsUrl', $this->assetResolver->resolve('plugin/ClientStack/assets/modulargrid/index.js'));
 		$this->view->assign('dialogCssUrl', $this->assetResolver->resolve('plugin/ClientStack/assets/modulardialog/styles/modulardialog.css'));
 		$this->view->assign('dialogJsUrl', $this->assetResolver->resolve('plugin/ClientStack/assets/modulardialog/index.js'));
 
@@ -191,20 +189,27 @@ class KeyHarborAdminDisplay implements IDisplay {
 		$mode = $this->readString($payload, 'mode', 'list');
 
 		if ($mode === 'list') {
-			$credentials = $this->managementService->listAllForAdmin();
-			if ($this->isServiceOnly()) {
-				$credentials = array_values(array_filter($credentials,
-					static fn(ApiCredential $credential): bool => $credential->isServiceCredential()
-				));
-			}
+			$now = time();
+			$total = null;
+			$credentials = $this->managementService->listAllForAdmin([
+				'page' => $this->readPageNumber($payload, 'page', 1),
+				'pageSize' => $this->readPageNumber($payload, 'pageSize', 50),
+				'search' => $this->readString($payload, 'search'),
+				'status' => $this->readString($payload, 'status'),
+				'sort' => $this->readString($payload, 'sort', 'created_at') ?: 'created_at',
+				'direction' => $this->readString($payload, 'direction', 'desc') ?: 'desc',
+				'serviceOnly' => $this->isServiceOnly(),
+				'now' => $now
+			], $total);
 			return [
 				'ok' => true,
 				'services' => array_map(
 					fn(CredentialServiceDefinition $service): array => $service->toArray(),
 					$this->managementService->getAvailableServices()
 				),
+				'total' => $total,
 				'credentials' => array_map(
-					fn(ApiCredential $credential): array => $this->credentialToArray($credential),
+					fn(ApiCredential $credential): array => $this->credentialToArray($credential, $now),
 					$credentials
 				)
 			];
@@ -283,8 +288,8 @@ class KeyHarborAdminDisplay implements IDisplay {
 	/**
 	 * @return array<string,mixed>
 	 */
-	private function credentialToArray(ApiCredential $credential): array {
-		$now = time();
+	private function credentialToArray(ApiCredential $credential, ?int $now = null): array {
+		$now ??= time();
 		$status = 'active';
 		if ($credential->isRevoked()) {
 			$status = 'revoked';
@@ -322,6 +327,15 @@ class KeyHarborAdminDisplay implements IDisplay {
 	private function readString(array $payload, string $key, string $default = ''): string {
 		$value = $payload[$key] ?? $default;
 		return is_scalar($value) ? trim((string)$value) : $default;
+	}
+
+	/** @param array<string,mixed> $payload */
+	private function readPageNumber(array $payload, string $key, int $default): int {
+		$value = $payload[$key] ?? $default;
+		if (!is_int($value) || $value < 1) {
+			throw new InvalidArgumentException('Invalid credential page number.');
+		}
+		return $value;
 	}
 
 	/** @param array<string,mixed> $payload */
