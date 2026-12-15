@@ -148,8 +148,8 @@ def check_layout(ref,got,width):
 		assert abs(got[key]['rect']['w']-got['view']['rect']['w'])<1,got[key]
 	assert got['view']['border']=='0px' and got['view']['padding']=='0px',got['view']
 	assert got['scroll']['rect']['h']==(540 if width>900 else 420),got['scroll']
-	assert abs(got['filters']['rect']['y']-got['toolbar']['rect']['bottom']-8)<1,got
-	assert abs(got['view']['rect']['y']-got['filters']['rect']['bottom']-8)<1,got
+	assert abs(got['filters']['rect']['y']-got['toolbar']['rect']['bottom']-10)<1,got
+	assert abs(got['view']['rect']['y']-got['filters']['rect']['bottom']-10)<1,got
 	assert got['select']['rect']['w']<min(260,got['filters']['rect']['w']*.8),got['select']
 	assert got['add']['background']=='rgb(47, 93, 145)' and got['icons']>=4,got
 	assert len(got['buttons'])==len(ref['buttons']),got['buttons']

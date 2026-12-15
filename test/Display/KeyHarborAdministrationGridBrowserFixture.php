@@ -12,6 +12,8 @@ final class KeyHarborAdministrationGridBrowserFixture {
 		if ($mode === 'llm') {
 			$this->_ = [
 				'instanceId' => 'llm-fixture', 'endpoint' => 'https://fixture.invalid/llms',
+				'exportOptions' => ['exporters' => [], 'fields' => [], 'defaultFields' => []],
+				'exportEndpoint' => 'https://fixture.invalid/export', 'exportFilename' => 'fixture',
 				'resolve' => fn($p) => 'https://fixture.invalid/' . $p,
 				'drivers' => [['driver'=>'fixture','label'=>'Fixture driver']],
 				'connections' => [['id'=>'fixture','name'=>'Fixture connection','type'=>'openai','enabled'=>true]]

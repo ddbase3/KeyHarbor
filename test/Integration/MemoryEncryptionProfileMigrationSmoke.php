@@ -69,7 +69,7 @@ try {
 	$config->setValue('directories', 'data', $directory);
 	$config->setValue('keyharbor', 'hmac_master_key', base64_encode(str_repeat('k', 32)));
 	$store = new JsonSettingsStore($config);
-	$presets = new AgentComponentPresetRepository($store);
+	$presets = new AgentComponentPresetRepository($store, new \Base3\MissionBay\Test\Display\Fixture\ConnectionConfigTestClassMap([]));
 	$migration = new Migration002MemoryEncryptionProfileReference($store, $presets);
 	$user = User::fromArray(['id' => 42, 'userid' => 'fixture', 'lang' => 'en']);
 	$identity = new ManagementTestUsermanager($user, true);
