@@ -32,7 +32,6 @@ use Base3\KeyHarbor\Model\ApiCredential;
 use Base3\KeyHarbor\Service\CredentialServiceCatalog;
 use Base3\MessagingFoundation\Api\IMessageRenderer;
 use Base3\MessagingFoundation\Api\IMessageService;
-use Base3\MessagingFoundation\Api\IMessageTypeSynchronizationService;
 use Base3\MessagingFoundation\Dto\Message;
 use PHPUnit\Framework\TestCase;
 

@@ -17,16 +17,18 @@
 
 namespace Base3\KeyHarbor\Test\Message;
 
-use Base3\KeyHarbor\Message\KeyExpiredMessageTypeProvider;
-use Base3\KeyHarbor\Message\KeyExpiringMessageTypeProvider;
+use Base3\KeyHarbor\Message\KeyExpiredMessageTypeDefinition;
+use Base3\KeyHarbor\Message\KeyExpiringMessageTypeDefinition;
 use PHPUnit\Framework\TestCase;
 
-final class KeyExpirationMessageTypeProviderTest extends TestCase {
+final class KeyExpirationMessageTypeDefinitionTest extends TestCase {
+
+	use MessageTranslationFixture;
 
 	public function testExpiringProviderExposesStableTypeAndPlaceholders(): void {
-		$provider = new KeyExpiringMessageTypeProvider();
+		$provider = new KeyExpiringMessageTypeDefinition($this->translation());
 
-		self::assertSame('keyharborexpiring', $provider::getName());
+		self::assertSame('keyharborexpiring', $provider::getId());
 		self::assertStringContainsString('{{key_label}}', $provider->getDefaultSubject());
 		self::assertSame('', $provider->getDefaultBodyHtml());
 		self::assertSame(
@@ -36,10 +38,10 @@ final class KeyExpirationMessageTypeProviderTest extends TestCase {
 	}
 
 	public function testExpiredProviderExposesStableTypeAndSchema(): void {
-		$provider = new KeyExpiredMessageTypeProvider();
+		$provider = new KeyExpiredMessageTypeDefinition($this->translation());
 		$schema = $provider->getSchema();
 
-		self::assertSame('keyharborexpired', $provider::getName());
+		self::assertSame('keyharborexpired', $provider::getId());
 		self::assertContains('key_public_id', $schema['required']);
 		self::assertArrayHasKey('manage_url', $schema['properties']);
 	}

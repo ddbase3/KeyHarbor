@@ -301,7 +301,7 @@ schema.
 
 ## Expiration notifications
 
-KeyHarbor exposes two classmap-discovered `IMessageTypeProvider` implementations:
+KeyHarbor exposes two classmap-discovered `IMessageTypeDefinition` implementations:
 
 ```text
 keyharborexpiring
@@ -320,10 +320,7 @@ system_name
 manage_url
 ```
 
-The default HTML body is intentionally empty. MessageHub currently applies one
-shared placeholder context to text and HTML variants without output escaping.
-Using text defaults avoids interpreting user-managed labels as HTML. Operators
-may create reviewed HTML variants in MessageHub when appropriate.
+KeyHarbor supplies German and English plain text. The renderer escapes placeholder values inserted into HTML. Administrators remain responsible for safe template markup.
 
 `KeyExpirationNotificationJob` is a policy-controlled job. Its interval policy
 allows a successful run at most once per hour. The job:
@@ -331,14 +328,14 @@ allows a successful run at most once per hour. The job:
 1. acquires an atomic `IStateStore` lock
 2. loads newly expired credentials
 3. loads credentials expiring within the next seven days
-4. synchronizes the required MessageHub type and language variants
+4. checks the credential results
 5. renders and enqueues one message per credential
 6. marks the respective notification timestamp only after enqueue succeeds
 7. calls `markRun()` after the complete scan
 8. releases the lock in `finally`
 
 Individual credential failures are logged and left unmarked so that the next
-hourly run retries them. A central loading or synchronization exception aborts
+hourly run retries them. A central loading exception aborts
 the run before `markRun()`.
 
 Enable the job in the BASE3 `job` configuration group:
@@ -352,7 +349,6 @@ keyexpirationnotificationjob.priority = 1
 MessageHub must provide these active services:
 
 ```text
-IMessageTypeSynchronizationService
 IMessageRenderer
 IMessageService
 ```
@@ -708,3 +704,5 @@ Personal edit/create retains immutable authentication mode for existing credenti
 ## Administration grid conventions
 
 The manual list Reload caption uses the common localized BASE3 vocabulary. Credential management, rotation, revocation and encryption-profile operations are unchanged.
+
+Personal expiry notices use the native account ID and login via notify. Service credentials continue to use a direct address. Configure the personal channels on both expiry types before enabling the job. A recorded marker includes intentional opt-out and does not prove external delivery.

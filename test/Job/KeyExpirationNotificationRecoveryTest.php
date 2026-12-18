@@ -25,7 +25,6 @@ use Base3\KeyHarbor\Job\KeyExpirationNotificationJob;
 use Base3\KeyHarbor\Model\ApiCredential;
 use Base3\KeyHarbor\Service\CredentialServiceCatalog;
 use Base3\MessagingFoundation\Api\IMessageService;
-use Base3\MessagingFoundation\Api\IMessageTypeSynchronizationService;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 
@@ -72,36 +71,13 @@ final class KeyExpirationNotificationRecoveryTest extends TestCase {
 		self::assertSame(0, $policy->markCount);
 	}
 
-	public function testMessageTypeSynchronizationFailureStopsQueueingAndReleasesLock(): void {
-		$credential = $this->credential('a', time() + 3600);
-		$repository = new NotificationTestRepository([], [$credential]);
-		$sync = $this->createStub(IMessageTypeSynchronizationService::class);
-		$sync->method('syncOne')->willReturnCallback(static function(): never {
-			throw new RuntimeException('message catalog unavailable');
-		});
-		$messages = new NotificationTestMessageService();
-		$state = new NotificationTestStateStore();
-		$policy = new NotificationTestPolicy();
-		$job = $this->job($repository, sync: $sync, messages: $messages, state: $state);
-		$job->setExecutionPolicy($policy);
 
-		try {
-			$job->go();
-			self::fail('Message type synchronization errors must be visible to the worker.');
-		} catch (RuntimeException $exception) {
-			self::assertSame('message catalog unavailable', $exception->getMessage());
-		}
-		self::assertSame([], $messages->messages);
-		self::assertSame([], $repository->warningMarks);
-		self::assertSame(0, $policy->markCount);
-		self::assertFalse($state->has('locks.keyharbor.expiration-notification'));
-	}
 
 	public function testQueueTransportFailureDoesNotMarkNotificationAsDelivered(): void {
 		$credential = $this->credential('b', time() + 3600);
 		$repository = new NotificationTestRepository([], [$credential]);
 		$messages = $this->createStub(IMessageService::class);
-		$messages->method('enqueue')->willReturnCallback(static function(): never {
+		$messages->method('notify')->willReturnCallback(static function(): never {
 			throw new RuntimeException('queue transport unavailable');
 		});
 		$logger = new NotificationTestLogger();
@@ -122,10 +98,9 @@ final class KeyExpirationNotificationRecoveryTest extends TestCase {
 		$repository = $this->createStub(ICredentialRepository::class);
 		$repository->method('findExpired')->willReturn([]);
 		$repository->method('findExpiring')->willReturn(['invalid-row']);
-		$sync = new NotificationTestSynchronizationService();
 		$state = new NotificationTestStateStore();
 		$policy = new NotificationTestPolicy();
-		$job = $this->job($repository, sync: $sync, state: $state);
+		$job = $this->job($repository, state: $state);
 		$job->setExecutionPolicy($policy);
 
 		try {
@@ -134,7 +109,6 @@ final class KeyExpirationNotificationRecoveryTest extends TestCase {
 		} catch (RuntimeException $exception) {
 			self::assertStringContainsString('invalid expiration result', $exception->getMessage());
 		}
-		self::assertSame([], $sync->calls);
 		self::assertSame(0, $policy->markCount);
 		self::assertFalse($state->has('locks.keyharbor.expiration-notification'));
 	}
@@ -178,7 +152,6 @@ final class KeyExpirationNotificationRecoveryTest extends TestCase {
 
 	private function job(
 		ICredentialRepository $repository,
-		?IMessageTypeSynchronizationService $sync = null,
 		?IMessageService $messages = null,
 		?NotificationTestStateStore $state = null,
 		?NotificationTestLogger $logger = null,
@@ -187,7 +160,6 @@ final class KeyExpirationNotificationRecoveryTest extends TestCase {
 		return new KeyExpirationNotificationJob(
 			$repository,
 			new CredentialServiceCatalog(new NotificationTestClassMap([new NotificationTestCredentialServiceProvider()])),
-			$sync ?? new NotificationTestSynchronizationService(),
 			$renderer ?? new NotificationTestRenderer(),
 			$messages ?? new NotificationTestMessageService(),
 			$state ?? new NotificationTestStateStore(),
@@ -210,7 +182,6 @@ final class KeyExpirationNotificationRecoveryTest extends TestCase {
 require_once __DIR__ . '/NotificationTestRepository.php';
 require_once __DIR__ . '/NotificationTestClassMap.php';
 require_once __DIR__ . '/NotificationTestCredentialServiceProvider.php';
-require_once __DIR__ . '/NotificationTestSynchronizationService.php';
 require_once __DIR__ . '/NotificationTestRenderer.php';
 require_once __DIR__ . '/NotificationTestMessageService.php';
 require_once __DIR__ . '/NotificationTestStateStore.php';

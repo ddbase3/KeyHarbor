@@ -17,11 +17,13 @@
 
 namespace Base3\KeyHarbor\Test\Message;
 
-use Base3\KeyHarbor\Message\KeyExpiredMessageTypeProvider;
-use Base3\KeyHarbor\Message\KeyExpiringMessageTypeProvider;
+use Base3\KeyHarbor\Message\KeyExpiredMessageTypeDefinition;
+use Base3\KeyHarbor\Message\KeyExpiringMessageTypeDefinition;
 use PHPUnit\Framework\TestCase;
 
 final class KeyExpirationProviderDetailsTest extends TestCase {
+
+	use MessageTranslationFixture;
 
 	public function testBothProvidersExposeNonemptyNamesLabelsAndDescriptions(): void {
 		foreach ($this->providers() as $provider) {
@@ -73,10 +75,10 @@ final class KeyExpirationProviderDetailsTest extends TestCase {
 	}
 
 	public function testWarningAndExpirationMessagesCannotBeConfused(): void {
-		$warning = new KeyExpiringMessageTypeProvider();
-		$expired = new KeyExpiredMessageTypeProvider();
-		self::assertSame('keyharborexpiring', $warning::getName());
-		self::assertSame('keyharborexpired', $expired::getName());
+		$warning = new KeyExpiringMessageTypeDefinition($this->translation());
+		$expired = new KeyExpiredMessageTypeDefinition($this->translation());
+		self::assertSame('keyharborexpiring', $warning::getId());
+		self::assertSame('keyharborexpired', $expired::getId());
 		self::assertStringContainsString('expires', $warning->getDefaultBodyText());
 		self::assertStringContainsString('expired', $expired->getDefaultBodyText());
 		self::assertNotSame($warning->getDefaultSubject(), $expired->getDefaultSubject());
@@ -85,6 +87,6 @@ final class KeyExpirationProviderDetailsTest extends TestCase {
 
 	/** @return array<int,object> */
 	private function providers(): array {
-		return [new KeyExpiringMessageTypeProvider(), new KeyExpiredMessageTypeProvider()];
+		return [new KeyExpiringMessageTypeDefinition($this->translation()), new KeyExpiredMessageTypeDefinition($this->translation())];
 	}
 }

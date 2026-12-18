@@ -32,7 +32,6 @@ use Base3\KeyHarbor\Model\ApiCredential;
 use Base3\KeyHarbor\Service\CredentialServiceCatalog;
 use Base3\MessagingFoundation\Api\IMessageRenderer;
 use Base3\MessagingFoundation\Api\IMessageService;
-use Base3\MessagingFoundation\Api\IMessageTypeSynchronizationService;
 use Base3\MessagingFoundation\Dto\Message;
 use PHPUnit\Framework\TestCase;
 
@@ -45,11 +44,10 @@ final class KeyExpirationNotificationJobTest extends TestCase {
 		);
 		$renderer = new NotificationTestRenderer();
 		$messageService = new NotificationTestMessageService();
-		$sync = new NotificationTestSynchronizationService();
 		$state = new NotificationTestStateStore();
 		$logger = new NotificationTestLogger();
 		$policy = new NotificationTestPolicy();
-		$job = $this->job($repository, $renderer, $messageService, $sync, $state, $logger);
+		$job = $this->job($repository, $renderer, $messageService, $state, $logger);
 		$job->setExecutionPolicy($policy);
 
 		$result = $job->go();
@@ -62,7 +60,6 @@ final class KeyExpirationNotificationJobTest extends TestCase {
 		self::assertSame([str_repeat('2', 32)], array_keys($repository->warningMarks));
 		self::assertSame(1, $policy->markCount);
 		self::assertFalse($state->has('locks.keyharbor.expiration-notification'));
-		self::assertCount(4, $sync->calls);
 		self::assertCount(0, $logger->warnings);
 	}
 
@@ -73,13 +70,13 @@ final class KeyExpirationNotificationJobTest extends TestCase {
 		]);
 		$renderer = new NotificationTestRenderer();
 		$messageService = new NotificationTestMessageService();
-		$sync = new NotificationTestSynchronizationService();
 		$state = new NotificationTestStateStore();
 		$logger = new NotificationTestLogger();
 		$policy = new NotificationTestPolicy();
-		$job = $this->job($repository, $renderer, $messageService, $sync, $state, $logger);
+		$job = $this->job($repository, $renderer, $messageService, $state, $logger);
 		$job->setExecutionPolicy($policy);
 
+		$messageService->failNext = true;
 		$result = $job->go();
 
 		self::assertStringContainsString('queued: 1; failed: 1', $result);
@@ -98,7 +95,6 @@ final class KeyExpirationNotificationJobTest extends TestCase {
 			$repository,
 			new NotificationTestRenderer(),
 			new NotificationTestMessageService(),
-			new NotificationTestSynchronizationService(),
 			$state,
 			new NotificationTestLogger()
 		);
@@ -114,7 +110,6 @@ final class KeyExpirationNotificationJobTest extends TestCase {
 			new NotificationTestRepository([], []),
 			new NotificationTestRenderer(),
 			new NotificationTestMessageService(),
-			new NotificationTestSynchronizationService(),
 			new NotificationTestStateStore(),
 			new NotificationTestLogger()
 		);
@@ -131,16 +126,14 @@ final class KeyExpirationNotificationJobTest extends TestCase {
 	public function testEmptyRunDoesNotSynchronizeTypesOrQueueNotifications(): void {
 		$repository = new NotificationTestRepository([], []);
 		$messages = new NotificationTestMessageService();
-		$sync = new NotificationTestSynchronizationService();
 		$state = new NotificationTestStateStore();
 		$policy = new NotificationTestPolicy();
-		$job = $this->job($repository, new NotificationTestRenderer(), $messages, $sync, $state, new NotificationTestLogger());
+		$job = $this->job($repository, new NotificationTestRenderer(), $messages, $state, new NotificationTestLogger());
 		$job->setExecutionPolicy($policy);
 
 		self::assertStringContainsString('queued: 0; failed: 0', $job->go());
 		self::assertSame(2, $repository->findCalls);
 		self::assertSame([], $messages->messages);
-		self::assertSame([], $sync->calls);
 		self::assertSame(1, $policy->markCount);
 		self::assertFalse($state->has('locks.keyharbor.expiration-notification'));
 	}
@@ -151,20 +144,17 @@ final class KeyExpirationNotificationJobTest extends TestCase {
 			[$this->credential('6', 'EN', 'warning@example.test')]
 		);
 		$renderer = new NotificationTestRenderer();
-		$sync = new NotificationTestSynchronizationService();
-		$job = $this->job($repository, $renderer, new NotificationTestMessageService(), $sync, new NotificationTestStateStore(), new NotificationTestLogger());
+		$job = $this->job($repository, $renderer, new NotificationTestMessageService(), new NotificationTestStateStore(), new NotificationTestLogger());
 		$job->setExecutionPolicy(new NotificationTestPolicy());
 
 		self::assertStringContainsString('queued: 2; failed: 0', $job->go());
-		self::assertCount(2, $sync->calls);
-		self::assertSame(['en', 'en'], array_column($sync->calls, 'language'));
 		self::assertSame(['en', 'en'], array_column($renderer->renders, 'language'));
 	}
 
 	public function testNotificationContextUsesPlainTextAndKnownServiceLabels(): void {
 		$repository = new NotificationTestRepository([$this->credential('7', '  DE-AT  ', 'notify@example.test')], []);
 		$renderer = new NotificationTestRenderer();
-		$job = $this->job($repository, $renderer, new NotificationTestMessageService(), new NotificationTestSynchronizationService(), new NotificationTestStateStore(), new NotificationTestLogger());
+		$job = $this->job($repository, $renderer, new NotificationTestMessageService(), new NotificationTestStateStore(), new NotificationTestLogger());
 		$job->setExecutionPolicy(new NotificationTestPolicy());
 
 		$job->go();
@@ -181,34 +171,31 @@ final class KeyExpirationNotificationJobTest extends TestCase {
 	public function testEmptyNotificationLanguageDefaultsToEnglish(): void {
 		$repository = new NotificationTestRepository([], [$this->credential('8', '', 'notify@example.test')]);
 		$renderer = new NotificationTestRenderer();
-		$sync = new NotificationTestSynchronizationService();
-		$job = $this->job($repository, $renderer, new NotificationTestMessageService(), $sync, new NotificationTestStateStore(), new NotificationTestLogger());
+		$job = $this->job($repository, $renderer, new NotificationTestMessageService(), new NotificationTestStateStore(), new NotificationTestLogger());
 		$job->setExecutionPolicy(new NotificationTestPolicy());
 
 		$job->go();
 		self::assertSame('en', $renderer->renders[0]['language']);
-		self::assertSame(['en', 'en'], array_column($sync->calls, 'language'));
 	}
 
-	public function testExpiredCredentialWithoutContactDoesNotRecordSentNotification(): void {
+	public function testExpiredCredentialWithoutEmailUsesPersonalDelivery(): void {
 		$repository = new NotificationTestRepository([$this->credential('9', 'en', '')], []);
 		$messages = new NotificationTestMessageService();
 		$logger = new NotificationTestLogger();
-		$job = $this->job($repository, new NotificationTestRenderer(), $messages, new NotificationTestSynchronizationService(), new NotificationTestStateStore(), $logger);
+		$job = $this->job($repository, new NotificationTestRenderer(), $messages, new NotificationTestStateStore(), $logger);
 		$job->setExecutionPolicy(new NotificationTestPolicy());
 
-		self::assertStringContainsString('queued: 0; failed: 1', $job->go());
-		self::assertSame([], $repository->expiryMarks);
-		self::assertSame([], $messages->messages);
-		self::assertCount(1, $logger->warnings);
-		self::assertSame('expired', $logger->warnings[0]['notification_kind']);
+		self::assertStringContainsString('queued: 1; failed: 0', $job->go());
+		self::assertCount(1, $repository->expiryMarks);
+		self::assertCount(1, $messages->messages);
+		self::assertSame([], $logger->warnings);
 	}
 
 	public function testInvalidRepositoryRowsFailWithoutLeavingExecutionLock(): void {
 		$repository = new NotificationTestRepository(['not-a-credential'], []);
 		$state = new NotificationTestStateStore();
 		$policy = new NotificationTestPolicy();
-		$job = $this->job($repository, new NotificationTestRenderer(), new NotificationTestMessageService(), new NotificationTestSynchronizationService(), $state, new NotificationTestLogger());
+		$job = $this->job($repository, new NotificationTestRenderer(), new NotificationTestMessageService(), $state, new NotificationTestLogger());
 		$job->setExecutionPolicy($policy);
 
 		try {
@@ -225,7 +212,6 @@ final class KeyExpirationNotificationJobTest extends TestCase {
 		NotificationTestRepository $repository,
 		NotificationTestRenderer $renderer,
 		NotificationTestMessageService $messageService,
-		NotificationTestSynchronizationService $sync,
 		NotificationTestStateStore $state,
 		NotificationTestLogger $logger
 	): KeyExpirationNotificationJob {
@@ -236,7 +222,7 @@ final class KeyExpirationNotificationJobTest extends TestCase {
 		return new KeyExpirationNotificationJob(
 			$repository,
 			$catalog,
-			$sync,
+
 			$renderer,
 			$messageService,
 			$state,
@@ -277,7 +263,6 @@ require_once __DIR__ . '/NotificationTestRenderer.php';
 
 require_once __DIR__ . '/NotificationTestMessageService.php';
 
-require_once __DIR__ . '/NotificationTestSynchronizationService.php';
 
 require_once __DIR__ . '/NotificationTestStateStore.php';
 

@@ -27,13 +27,12 @@ use Base3\CoreFoundation\Worker\Policy\PolicyControlledJobTrait;
 use Base3\KeyHarbor\Api\ICredentialRepository;
 use Base3\KeyHarbor\Display\KeyManagementDisplay;
 use Base3\KeyHarbor\Display\KeyHarborAdminDisplay;
-use Base3\KeyHarbor\Message\KeyExpiredMessageTypeProvider;
-use Base3\KeyHarbor\Message\KeyExpiringMessageTypeProvider;
+use Base3\KeyHarbor\Message\KeyExpiredMessageTypeDefinition;
+use Base3\KeyHarbor\Message\KeyExpiringMessageTypeDefinition;
 use Base3\KeyHarbor\Model\ApiCredential;
 use Base3\KeyHarbor\Service\CredentialServiceCatalog;
 use Base3\MessagingFoundation\Api\IMessageRenderer;
 use Base3\MessagingFoundation\Api\IMessageService;
-use Base3\MessagingFoundation\Api\IMessageTypeSynchronizationService;
 use Base3\MessagingFoundation\Dto\MessageAddress;
 use RuntimeException;
 use Throwable;
@@ -55,7 +54,6 @@ final class KeyExpirationNotificationJob implements IPolicyControlledJob {
 	public function __construct(
 		private readonly ICredentialRepository $repository,
 		private readonly CredentialServiceCatalog $serviceCatalog,
-		private readonly IMessageTypeSynchronizationService $synchronizationService,
 		private readonly IMessageRenderer $messageRenderer,
 		private readonly IMessageService $messageService,
 		private readonly IStateStore $stateStore,
@@ -98,7 +96,7 @@ final class KeyExpirationNotificationJob implements IPolicyControlledJob {
 			$now = time();
 			$expired = $this->repository->findExpired($now);
 			$expiring = $this->repository->findExpiring($now, $now + self::WARNING_WINDOW_SECONDS);
-			$this->synchronizeMessageTypes($expired, $expiring);
+			$this->validateCredentials($expired, $expiring);
 
 			$queued = 0;
 			$failed = 0;
@@ -131,25 +129,18 @@ final class KeyExpirationNotificationJob implements IPolicyControlledJob {
 	 * @param array<int,ApiCredential> $expired
 	 * @param array<int,ApiCredential> $expiring
 	 */
-	private function synchronizeMessageTypes(array $expired, array $expiring): void {
-		$languages = [];
+	private function validateCredentials(array $expired, array $expiring): void {
 		foreach (array_merge($expired, $expiring) as $credential) {
 			if (!$credential instanceof ApiCredential) {
 				throw new RuntimeException('Credential repository returned an invalid expiration result.');
 			}
-			$languages[$this->normalizeLanguage($credential->getNotificationLanguage())] = true;
-		}
-
-		foreach (array_keys($languages) as $language) {
-			$this->synchronizationService->syncOne(KeyExpiringMessageTypeProvider::getName(), $language);
-			$this->synchronizationService->syncOne(KeyExpiredMessageTypeProvider::getName(), $language);
 		}
 	}
 
 	private function queueNotification(ApiCredential $credential, bool $expired, int $notifiedAt): bool {
 		try {
 			$address = trim($credential->getNotificationAddress());
-			if ($address === '') {
+			if ($credential->isServiceCredential() && $address === '') {
 				throw new RuntimeException('Credential has no notification address.');
 			}
 			if ($credential->getExpiresAt() === null) {
@@ -157,15 +148,12 @@ final class KeyExpirationNotificationJob implements IPolicyControlledJob {
 			}
 
 			$typeName = $expired
-				? KeyExpiredMessageTypeProvider::getName()
-				: KeyExpiringMessageTypeProvider::getName();
+				? KeyExpiredMessageTypeDefinition::getId()
+				: KeyExpiringMessageTypeDefinition::getId();
 			$language = $this->normalizeLanguage($credential->getNotificationLanguage());
 			$context = $this->createContext($credential);
 			$message = $this->messageRenderer
 				->render($typeName, $language, $context)
-				->withRecipients([
-					new MessageAddress('to', $address, $credential->getOwnerName())
-				])
 				->withMetadata([
 					'keyharbor_credential_id' => $credential->getId(),
 					'keyharbor_public_id' => $credential->getPublicId(),
@@ -173,7 +161,13 @@ final class KeyExpirationNotificationJob implements IPolicyControlledJob {
 					'keyharbor_notification_kind' => $expired ? 'expired' : 'expiring'
 				]);
 
-			$this->messageService->enqueue($message, '', 100, $notifiedAt);
+			if ($credential->isServiceCredential()) {
+				$this->messageService->enqueue($message->withRecipients([
+					new MessageAddress('to', $address, $credential->getOwnerName())
+				]), '', 100, $notifiedAt);
+			} else {
+				$this->messageService->notify($message, $credential->getOwnerUserId(), $credential->getOwnerLogin(), false, $notifiedAt);
+			}
 			$marked = $expired
 				? $this->repository->markExpiryNotified($credential->getId(), $notifiedAt)
 				: $this->repository->markWarningNotified($credential->getId(), $notifiedAt);

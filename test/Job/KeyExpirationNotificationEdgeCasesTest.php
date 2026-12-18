@@ -78,9 +78,8 @@ final class KeyExpirationNotificationEdgeCasesTest extends TestCase {
 			'keyharbor_owner_user_id' => '42',
 			'keyharbor_notification_kind' => 'expired'
 		], $message->getMetadata());
-		self::assertSame('to', $message->getRecipients()[0]->getType());
-		self::assertSame('notify@example.test', $message->getRecipients()[0]->getAddress());
-		self::assertSame('Owner Name', $message->getRecipients()[0]->getName());
+		self::assertSame([], $message->getRecipients());
+		self::assertSame([['42', $credential->getOwnerLogin()]], $messages->targets);
 		self::assertSame(1, $policy->markCount);
 	}
 
@@ -166,17 +165,15 @@ final class KeyExpirationNotificationEdgeCasesTest extends TestCase {
 	public function testUnknownServiceLabelsAndLongLanguagesRemainBounded(): void {
 		$credential = $this->credential('f', time() + 60, ' Very-Long-Language-Identifier ', ['unknown:service']);
 		$renderer = new NotificationTestRenderer();
-		$sync = new NotificationTestSynchronizationService();
 		$job = $this->job(
 			new NotificationTestRepository([], [$credential]),
 			renderer: $renderer,
-			sync: $sync
+
 		);
 		$job->setExecutionPolicy(new NotificationTestPolicy());
 		self::assertStringContainsString('queued: 1', $job->go());
 		self::assertSame('unknown:service', $renderer->renders[0]['context']['service_labels']);
 		self::assertSame('very-long-la', $renderer->renders[0]['language']);
-		self::assertSame(['very-long-la', 'very-long-la'], array_column($sync->calls, 'language'));
 	}
 
 	public function testTechnicalCredentialUsesAdministrativeManagementLink(): void {
@@ -210,7 +207,6 @@ final class KeyExpirationNotificationEdgeCasesTest extends TestCase {
 		ICredentialRepository $repository,
 		?IMessageRenderer $renderer = null,
 		?NotificationTestMessageService $messages = null,
-		?NotificationTestSynchronizationService $sync = null,
 		?NotificationTestStateStore $state = null,
 		?NotificationTestLogger $logger = null,
 		?IConfiguration $configuration = null,
@@ -220,7 +216,6 @@ final class KeyExpirationNotificationEdgeCasesTest extends TestCase {
 		return new KeyExpirationNotificationJob(
 			$repository,
 			new CredentialServiceCatalog(new NotificationTestClassMap([new NotificationTestCredentialServiceProvider()])),
-			$sync ?? new NotificationTestSynchronizationService(),
 			$renderer ?? new NotificationTestRenderer(),
 			$messages ?? new NotificationTestMessageService(),
 			$state ?? new NotificationTestStateStore(),
@@ -244,7 +239,6 @@ final class KeyExpirationNotificationEdgeCasesTest extends TestCase {
 require_once __DIR__ . '/NotificationTestRepository.php';
 require_once __DIR__ . '/NotificationTestRenderer.php';
 require_once __DIR__ . '/NotificationTestMessageService.php';
-require_once __DIR__ . '/NotificationTestSynchronizationService.php';
 require_once __DIR__ . '/NotificationTestStateStore.php';
 require_once __DIR__ . '/NotificationTestConfiguration.php';
 require_once __DIR__ . '/NotificationTestSystemService.php';

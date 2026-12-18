@@ -17,14 +17,16 @@
 
 namespace Base3\KeyHarbor\Test\Message;
 
-use Base3\KeyHarbor\Message\KeyExpiredMessageTypeProvider;
-use Base3\KeyHarbor\Message\KeyExpiringMessageTypeProvider;
+use Base3\KeyHarbor\Message\KeyExpiredMessageTypeDefinition;
+use Base3\KeyHarbor\Message\KeyExpiringMessageTypeDefinition;
 use PHPUnit\Framework\TestCase;
 
 final class KeyExpirationTemplatesConsistencyTest extends TestCase {
 
+	use MessageTranslationFixture;
+
 	public function testBothMessageTypesExposeExactlyTheSameRequiredContextFields(): void {
-		foreach ([new KeyExpiredMessageTypeProvider(), new KeyExpiringMessageTypeProvider()] as $provider) {
+		foreach ([new KeyExpiredMessageTypeDefinition($this->translation()), new KeyExpiringMessageTypeDefinition($this->translation())] as $provider) {
 			$schema = $provider->getSchema();
 			$placeholders = $provider->getPlaceholders();
 			$names = array_column($placeholders, 'name');
@@ -40,7 +42,7 @@ final class KeyExpirationTemplatesConsistencyTest extends TestCase {
 	}
 
 	public function testDefaultTemplatesUseEachDeclaredRequiredPlaceholder(): void {
-		foreach ([new KeyExpiredMessageTypeProvider(), new KeyExpiringMessageTypeProvider()] as $provider) {
+		foreach ([new KeyExpiredMessageTypeDefinition($this->translation()), new KeyExpiringMessageTypeDefinition($this->translation())] as $provider) {
 			$templates = $provider->getDefaultSubject() . "\n" . $provider->getDefaultBodyText();
 			foreach ($provider->getSchema()['required'] as $name) {
 				self::assertStringContainsString('{{' . $name . '}}', $templates);
@@ -50,8 +52,8 @@ final class KeyExpirationTemplatesConsistencyTest extends TestCase {
 	}
 
 	public function testExpiredAndExpiringTemplatesRemainDistinct(): void {
-		$expired = new KeyExpiredMessageTypeProvider();
-		$expiring = new KeyExpiringMessageTypeProvider();
+		$expired = new KeyExpiredMessageTypeDefinition($this->translation());
+		$expiring = new KeyExpiringMessageTypeDefinition($this->translation());
 
 		self::assertNotSame($expired::getName(), $expiring::getName());
 		self::assertNotSame($expired->getDefaultSubject(), $expiring->getDefaultSubject());
@@ -60,7 +62,7 @@ final class KeyExpirationTemplatesConsistencyTest extends TestCase {
 	}
 
 	public function testTemplatesDoNotExposeBearerTokensOrSecretFields(): void {
-		foreach ([new KeyExpiredMessageTypeProvider(), new KeyExpiringMessageTypeProvider()] as $provider) {
+		foreach ([new KeyExpiredMessageTypeDefinition($this->translation()), new KeyExpiringMessageTypeDefinition($this->translation())] as $provider) {
 			$combined = $provider->getDefaultSubject() . $provider->getDefaultBodyText();
 			self::assertStringNotContainsString('{{secret}}', $combined);
 			self::assertStringNotContainsString('{{token}}', $combined);

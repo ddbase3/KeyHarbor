@@ -32,7 +32,6 @@ use Base3\KeyHarbor\Model\ApiCredential;
 use Base3\KeyHarbor\Service\CredentialServiceCatalog;
 use Base3\MessagingFoundation\Api\IMessageRenderer;
 use Base3\MessagingFoundation\Api\IMessageService;
-use Base3\MessagingFoundation\Api\IMessageTypeSynchronizationService;
 use Base3\MessagingFoundation\Dto\Message;
 use PHPUnit\Framework\TestCase;
 
@@ -40,6 +39,17 @@ final class NotificationTestMessageService implements IMessageService {
 
 	/** @var array<int,Message> */
 	public array $messages = [];
+	public bool $failNext = false;
+	public array $targets = [];
+
+	public function notify(Message $message, string $userId, string $login, bool $immediate = false, ?int $notBefore = null): array {
+		if ($this->failNext) {
+			$this->failNext = false;
+			throw new \RuntimeException('Queue failure');
+		}
+		$this->targets[] = [$userId, $login];
+		return ['test' => $this->enqueue($message)];
+	}
 
 	public function enqueue(Message $message, string $transportName = '', int $priority = 100, ?int $notBefore = null): string {
 		$this->messages[] = $message;

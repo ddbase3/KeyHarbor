@@ -481,3 +481,9 @@ The personal credential grid retrieves bounded pages (normally 50 records) throu
 ## Administration grid presentation
 
 The localized Reload wording does not change credential reads, secret handling, authentication, authorization, retention or recipients.
+
+## Fixed message definitions
+
+The definition itself does not store user data. Custom text, additional locales and manual templates can contain personal data. MessageHub stores them in messaging_templates in the application SettingsStore until reset or removal. Include retained legacy data and backups in deletion reviews.
+
+Personal expiration notices send native ID and login to MessageHub for preference resolution. The enabled external providers can receive key labels, public identifiers and expiry information. Restrict allowed channels accordingly. Queue and inbox copies have separate retention from credential records.
