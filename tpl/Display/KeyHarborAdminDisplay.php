@@ -447,7 +447,7 @@ $t = static function(string $key) use ($translations): string {
 					return cell(gridModule.createCellLabel(value || t('unnamed_credential')), row.public_id, row.subject_type === 'service' ? t('service_kind') + ': ' + row.subject_id : '');
 				} },
 				{ key: 'owner_name', label: t('column_owner'), width: 250, headerMenu: sortOptions([['owner_name', 'column_owner'], ['owner_login', 'owner_login'], ['owner_user_id', 'owner_user_id'], ['notification_address', 'service_notification']]), render(value, row) {
-					return cell(gridModule.createCellLabel(value || row.owner_login || row.owner_user_id || t('unknown')), [row.owner_login, t('owner_user_id') + ': ' + row.owner_user_id].filter(Boolean).join(' | '), row.notification_address || t('no_notification_address'));
+					return cell(gridModule.createCellLabel(value || row.owner_login || row.owner_user_id || t('unknown')), [row.owner_login, t('owner_user_id') + ': ' + row.owner_user_id].filter(Boolean).join(' | '), row.subject_type === 'service' ? row.notification_address || t('no_notification_address') : '');
 				} },
 				{ key: 'service_ids', label: t('column_services'), width: 240, render(value) {
 					const pills = gridModule.createCellPills([]);

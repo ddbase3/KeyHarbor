@@ -129,7 +129,7 @@ The user management service reads the current user from `IUsermanager` and may u
 - language
 - system administrator permission
 
-For credential creation, owner id, login, and display name are copied into the credential record. The user's email and language can be used as defaults for notification settings.
+For credential creation, owner id, login, and display name are copied into the credential record. The language defaults to the account language. Personal credentials store no notification address on creation or edit. Existing historical addresses may remain in storage and backups until the next edit or deletion. They are never used for personal delivery. A service credential can use the administrator email as the initial contact.
 
 The user-facing list response also returns the current user's id, login, name, email, language, and admin flag to that user's browser.
 
@@ -154,7 +154,7 @@ The administration display requires system administrator permission. Its JSON li
 - authenticated subject identifier (stable user or service id)
 - owner login
 - owner display name
-- notification address and language
+- service contact address, if applicable, and notification language
 - label
 - authentication mode
 - creation, expiration, revocation, and notification timestamps
@@ -190,7 +190,7 @@ The rendered notification context contains:
 - system name
 - management URL
 
-The recipient address is the credential's notification address.
+Personal notices use the verified owner account and its current channel choices. Only service credentials use a direct contact.
 
 Message metadata additionally contains:
 
@@ -207,7 +207,7 @@ KeyHarbor itself does not choose the final transport.
 
 ## Notification markers
 
-After a message has been successfully enqueued, KeyHarbor writes either:
+After queueing or an explicit personal opt-out, KeyHarbor writes either:
 
 - `warning_notified_at`
 - `expiry_notified_at`
@@ -278,7 +278,7 @@ Detailed public failure responses can reveal credential lifecycle state, so cons
 
 ## Access-control identity
 
-`KeyHarborAuthentication` verifies the explicit credential's native user ID and performs a fresh native `IUsermanager::getUserById()` lookup to obtain the host authentication login (`User::$userid` in XRM). The stored owner-login snapshot is not trusted for authentication. This adds an existing account-directory read during personal token authentication but no second identity store or credential disclosure. The native ID and login remain distinct; deleted or unresolved accounts are denied.
+`KeyHarborAuthentication` verifies the explicit credential's native user ID and performs a fresh native `IUsermanager::getUserById()` lookup to obtain the host authentication login (`User::$userid`). The stored owner-login snapshot is not trusted for authentication. This adds an existing account-directory read during personal token authentication but no second identity store or credential disclosure. The native ID and login remain distinct; deleted or unresolved accounts are denied.
 
 If an explicit credential is malformed or fails authentication, the authentication returns user id `0`. This prevents a failed API credential from being silently replaced by an unrelated host-session identity when KeyHarbor authentication is active for the request.
 
@@ -486,4 +486,6 @@ The localized Reload wording does not change credential reads, secret handling, 
 
 The definition itself does not store user data. Custom text, additional locales and manual templates can contain personal data. MessageHub stores them in messaging_templates in the application SettingsStore until reset or removal. Include retained legacy data and backups in deletion reviews.
 
-Personal expiration notices send native ID and login to MessageHub for preference resolution. The enabled external providers can receive key labels, public identifiers and expiry information. Restrict allowed channels accordingly. Queue and inbox copies have separate retention from credential records.
+Personal expiration notices send only the native ID to MessageHub for preference resolution. The enabled external providers can receive key labels, public identifiers and expiry information. Restrict allowed channels accordingly. Queue and inbox copies have separate retention from credential records.
+
+The native host account deletion operation can now call `ICredentialRepository::erasePersonalForOwner` to remove active, expired and revoked personal credentials, encrypted HMAC secrets and all associated grants. The database operation is transactional and scoped to the exact native ID and user subject. It preserves independently owned service subjects. The host must quiesce account activity and drain jobs before deletion and must not reuse the native ID until erasure succeeds. Service issuer/contact data, external notifications, security logs, nonce expiry and backups require the applicable separate retention and deletion procedures. No automatic host deletion hook or public erasure endpoint is installed.

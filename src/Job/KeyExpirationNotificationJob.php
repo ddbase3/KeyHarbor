@@ -98,28 +98,18 @@ final class KeyExpirationNotificationJob implements IPolicyControlledJob {
 			$expiring = $this->repository->findExpiring($now, $now + self::WARNING_WINDOW_SECONDS);
 			$this->validateCredentials($expired, $expiring);
 
-			$queued = 0;
-			$failed = 0;
-
+			$counts = ['queued' => 0, 'failed' => 0, 'opted_out' => 0];
 			foreach ($expired as $credential) {
-				if ($this->queueNotification($credential, true, $now)) {
-					$queued++;
-				} else {
-					$failed++;
-				}
+				$counts[$this->queueNotification($credential, true, $now)]++;
 			}
-
 			foreach ($expiring as $credential) {
-				if ($this->queueNotification($credential, false, $now)) {
-					$queued++;
-				} else {
-					$failed++;
-				}
+				$counts[$this->queueNotification($credential, false, $now)]++;
 			}
 
 			$this->markRun();
 
-			return 'KeyHarbor expiration notifications queued: ' . $queued . '; failed: ' . $failed . '.';
+			return 'KeyHarbor expiration notifications queued: ' . $counts['queued'] . '; failed: ' . $counts['failed']
+				. ($counts['opted_out'] ? '; opted out: ' . $counts['opted_out'] : '') . '.';
 		} finally {
 			$this->stateStore->delete(self::LOCK_KEY);
 		}
@@ -137,9 +127,10 @@ final class KeyExpirationNotificationJob implements IPolicyControlledJob {
 		}
 	}
 
-	private function queueNotification(ApiCredential $credential, bool $expired, int $notifiedAt): bool {
+	private function queueNotification(ApiCredential $credential, bool $expired, int $notifiedAt): string {
 		try {
-			$address = trim($credential->getNotificationAddress());
+			$result = 'queued';
+			$address = $credential->isServiceCredential() ? trim($credential->getNotificationAddress()) : '';
 			if ($credential->isServiceCredential() && $address === '') {
 				throw new RuntimeException('Credential has no notification address.');
 			}
@@ -166,7 +157,8 @@ final class KeyExpirationNotificationJob implements IPolicyControlledJob {
 					new MessageAddress('to', $address, $credential->getOwnerName())
 				]), '', 100, $notifiedAt);
 			} else {
-				$this->messageService->notify($message, $credential->getOwnerUserId(), $credential->getOwnerLogin(), false, $notifiedAt);
+				$ids = $this->messageService->notify($message, $credential->getOwnerUserId(), false, $notifiedAt);
+				if ($ids === []) $result = 'opted_out';
 			}
 			$marked = $expired
 				? $this->repository->markExpiryNotified($credential->getId(), $notifiedAt)
@@ -176,7 +168,7 @@ final class KeyExpirationNotificationJob implements IPolicyControlledJob {
 				throw new RuntimeException('Credential notification timestamp could not be marked.');
 			}
 
-			return true;
+			return $result;
 		} catch (Throwable $throwable) {
 			$this->logger->warning('KeyHarbor credential notification could not be queued.', [
 				'scope' => 'keyharbor',
@@ -186,7 +178,7 @@ final class KeyExpirationNotificationJob implements IPolicyControlledJob {
 				'exception' => get_class($throwable)
 			]);
 
-			return false;
+			return 'failed';
 		}
 	}
 

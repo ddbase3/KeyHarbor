@@ -231,7 +231,6 @@ final class KeyManagementDisplay implements IDisplay {
 		if ($mode === 'create') {
 			$issued = $this->managementService->createForCurrentUser(
 				$this->readString($payload, 'label'),
-				$this->readString($payload, 'notification_address'),
 				$this->readString($payload, 'notification_language'),
 				$this->readNullableTimestamp($payload, 'expires_at'),
 				$this->readServiceIds($payload),
@@ -244,7 +243,6 @@ final class KeyManagementDisplay implements IDisplay {
 			$credential = $this->managementService->updateForCurrentUser(
 				$this->readString($payload, 'credential_id'),
 				$this->readString($payload, 'label'),
-				$this->readString($payload, 'notification_address'),
 				$this->readString($payload, 'notification_language'),
 				$this->readNullableTimestamp($payload, 'expires_at'),
 				$this->readServiceIds($payload)
@@ -316,7 +314,6 @@ final class KeyManagementDisplay implements IDisplay {
 			'public_id' => $credential->getPublicId(),
 			'token_prefix' => 'b3k_' . $credential->getPublicId() . '_',
 			'label' => $credential->getLabel(),
-			'notification_address' => $credential->getNotificationAddress(),
 			'notification_language' => $credential->getNotificationLanguage(),
 			'auth_mode' => $credential->isHmacEnabled() ? 'hmac' : 'bearer',
 			'created_at' => $credential->getCreatedAt(),

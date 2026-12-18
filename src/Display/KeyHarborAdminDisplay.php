@@ -308,7 +308,7 @@ class KeyHarborAdminDisplay implements IDisplay {
 			'owner_user_id' => $credential->getOwnerUserId(),
 			'owner_login' => $credential->getOwnerLogin(),
 			'owner_name' => $credential->getOwnerName(),
-			'notification_address' => $credential->getNotificationAddress(),
+			'notification_address' => $credential->isServiceCredential() ? $credential->getNotificationAddress() : '',
 			'notification_language' => $credential->getNotificationLanguage(),
 			'auth_mode' => $credential->isHmacEnabled() ? 'hmac' : 'bearer',
 			'created_at' => $credential->getCreatedAt(),

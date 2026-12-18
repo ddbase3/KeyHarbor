@@ -375,7 +375,7 @@ def exercise_personal(page, errors, count, round_no, width):
 	page.evaluate('window.noServices=true'); reload.click(); expect(add).to_be_disabled()
 	page.evaluate('window.noServices=false'); reload.click(); expect(add).to_be_enabled()
 	add.click(); expect(modal).to_have_count(1); expect(field('label')).to_be_focused()
-	expect(field('notification_address')).to_have_value('demo@example.invalid')
+	expect(field('notification_address')).to_have_count(0)
 	expect(field('notification_language')).to_have_value('en')
 	expect(field('authentication_mode')).to_have_value('bearer')
 	assert modal.locator('fieldset').first.evaluate('e=>{const a=e.querySelectorAll("label");return Math.abs(a[0].getBoundingClientRect().x-a[1].getBoundingClientRect().x)<1}')==(width<=620)
@@ -385,13 +385,12 @@ def exercise_personal(page, errors, count, round_no, width):
 	expect(modal.locator('[data-endpoint-index]')).to_contain_text('Authorization: Bearer <PERSONAL_TOKEN>')
 	field('authentication_mode').select_option('hmac'); expect(modal.locator('[data-endpoint-index]')).to_contain_text('X-BASE3-Signature: <HMAC_SHA256_SIGNATURE>')
 	field('expires_enabled').check(); assert field('expires_at').input_value()
-	field('notification_address').fill(''); button('save').click(); expect(modal.locator('.md-status-error')).to_contain_text(translations['validation_notification_required'])
-	field('notification_address').fill('notify@example.invalid'); field('notification_language').fill('de'); field('expires_at').fill('2035-01-01T12:00')
+	field('notification_language').fill('de'); field('expires_at').fill('2035-01-01T12:00')
 	if round_no in (1,8): page.screenshot(path=str(SCREEN/(str(round_no)+'-personal-editor.png')))
 	page.evaluate('window.failMutation=true'); button('save').click(); expect(modal.locator('.md-status-error')).to_contain_text(translations['error_invalid_input']); expect(field('label')).to_have_value('Personal fixture')
 	page.evaluate('window.failMutation=false'); button('save').click(); expect(modal.locator('[data-token-value]')).to_have_text('fixture-personal-token'); expect(modal.locator('[data-token-mode-note]')).to_be_visible()
 	created=[call for call in get_calls(page) if call['mode']=='create'][-1]
-	assert created['authentication_mode']=='hmac' and created['service_ids']==['example.read'] and created['notification_address']=='notify@example.invalid' and created['notification_language']=='de' and created['expires_at']>0
+	assert created['authentication_mode']=='hmac' and created['service_ids']==['example.read'] and 'notification_address' not in created and created['notification_language']=='de' and created['expires_at']>0
 	page.keyboard.press('Escape'); expect(modal).to_have_count(1)
 	button('copy').click(); expect(modal.locator('[data-copy-status]')).to_have_text(translations['token_copied']); assert page.evaluate('window.fixtureCopied')=='fixture-personal-token'
 	close('close'); assert all(not value for value in page.locator('[data-token-value]').all_text_contents())

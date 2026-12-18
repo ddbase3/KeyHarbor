@@ -54,7 +54,6 @@ final class CredentialManagementServiceTest extends TestCase {
 		$issued = $service->createForCurrentUser(
 			'HMAC client',
 			'',
-			'',
 			time() + 3600,
 			['example:read'],
 			'hmac'
@@ -115,7 +114,6 @@ final class CredentialManagementServiceTest extends TestCase {
 		$issued = $service->createForCurrentUser(
 			'Report client',
 			'',
-			'',
 			time() + 3600,
 			['example:write', 'example:read']
 		);
@@ -123,7 +121,7 @@ final class CredentialManagementServiceTest extends TestCase {
 		$credential = $issued->getCredential();
 		self::assertSame('42', $credential->getOwnerUserId());
 		self::assertSame('demo', $credential->getOwnerLogin());
-		self::assertSame('demo@example.test', $credential->getNotificationAddress());
+		self::assertSame('', $credential->getNotificationAddress());
 		self::assertSame('en', $credential->getNotificationLanguage());
 		self::assertSame(['example:read', 'example:write'], $credential->getServiceIds());
 		self::assertFalse($credential->isHmacEnabled());
@@ -135,14 +133,12 @@ final class CredentialManagementServiceTest extends TestCase {
 		self::assertTrue($tokenService->verifySecret($parsed->getSecret(), $credential->getSecretHash()));
 	}
 
-	public function testRequiresNotificationAddressForExpiringCredential(): void {
-		$user = $this->user();
-		$user->email = '';
-		[$service] = $this->createService(false, $user);
-
-		$this->expectException(InvalidArgumentException::class);
-		$this->expectExceptionMessage('notification address');
-		$service->createForCurrentUser('Expiring', '', 'en', time() + 3600, ['example:read']);
+	public function testEditingPersonalKeyDoesNotCopyAccountEmail(): void {
+		[$service] = $this->createService();
+		$key = $service->createForCurrentUser('Expiring', 'en', time() + 3600, ['example:read'])->getCredential();
+		$updated = $service->updateForCurrentUser($key->getId(), 'Updated', 'de', time() + 7200, ['example:read']);
+		self::assertSame('', $updated->getNotificationAddress());
+		self::assertSame('de', $updated->getNotificationLanguage());
 	}
 
 	public function testRejectsUnknownGrantOnCreation(): void {
@@ -150,7 +146,7 @@ final class CredentialManagementServiceTest extends TestCase {
 
 		$this->expectException(InvalidArgumentException::class);
 		$this->expectExceptionMessage('Unknown credential service');
-		$service->createForCurrentUser('Invalid', '', '', null, ['missing:service']);
+		$service->createForCurrentUser('Invalid', '', null, ['missing:service']);
 	}
 
 	public function testUpdatesOwnedCredentialAndPreservesExistingUnavailableGrant(): void {
@@ -161,7 +157,6 @@ final class CredentialManagementServiceTest extends TestCase {
 		$updated = $service->updateForCurrentUser(
 			$credential->getId(),
 			'Updated label',
-			'notify@example.test',
 			'de',
 			time() + 7200,
 			['example:write', 'removed:service']
@@ -182,7 +177,6 @@ final class CredentialManagementServiceTest extends TestCase {
 		$service->updateForCurrentUser(
 			str_repeat('a', 32),
 			'No access',
-			'',
 			'en',
 			null,
 			['example:read']
@@ -306,7 +300,7 @@ final class CredentialManagementServiceTest extends TestCase {
 		[$service, $repository] = $this->createService();
 		foreach (['  ', str_repeat('a', 256), "line\nfeed"] as $label) {
 			try {
-				$service->createForCurrentUser($label, '', 'en', null, ['example:read']);
+				$service->createForCurrentUser($label, 'en', null, ['example:read']);
 				self::fail('Expected invalid label to be rejected.');
 			} catch (InvalidArgumentException $exception) {
 				self::assertStringContainsString('Credential label', $exception->getMessage());
@@ -319,7 +313,7 @@ final class CredentialManagementServiceTest extends TestCase {
 		[$service, $repository] = $this->createService();
 		foreach (['none', 'bearer+hmac', 'service'] as $mode) {
 			try {
-				$service->createForCurrentUser('Label', '', 'en', null, ['example:read'], $mode);
+				$service->createForCurrentUser('Label', 'en', null, ['example:read'], $mode);
 				self::fail('Expected unsupported mode to be rejected.');
 			} catch (InvalidArgumentException $exception) {
 				self::assertStringContainsString('authentication mode', $exception->getMessage());
@@ -332,14 +326,14 @@ final class CredentialManagementServiceTest extends TestCase {
 		[$service, $repository] = $this->createService();
 		foreach (['en US', str_repeat('a', 25)] as $language) {
 			try {
-				$service->createForCurrentUser('Label', '', $language, null, ['example:read']);
+				$service->createForCurrentUser('Label', $language, null, ['example:read']);
 				self::fail('Expected invalid language to be rejected.');
 			} catch (InvalidArgumentException $exception) {
 				self::assertStringContainsString('Notification language', $exception->getMessage());
 			}
 		}
 		try {
-			$service->createForCurrentUser('Label', '', 'en', time() - 60, ['example:read']);
+			$service->createForCurrentUser('Label', 'en', time() - 60, ['example:read']);
 			self::fail('Expected expired creation to be rejected.');
 		} catch (InvalidArgumentException $exception) {
 			self::assertStringContainsString('expiration must be in the future', $exception->getMessage());
@@ -353,7 +347,7 @@ final class CredentialManagementServiceTest extends TestCase {
 		$repository->insert($credential);
 
 		try {
-			$service->updateForCurrentUser($credential->getId(), 'Changed', '', 'en', null, ['example:read']);
+			$service->updateForCurrentUser($credential->getId(), 'Changed', 'en', null, ['example:read']);
 			self::fail('Expected update after revocation to be rejected.');
 		} catch (CredentialManagementException $exception) {
 			self::assertSame(CredentialManagementException::REVOKED, $exception->getReason());
@@ -484,7 +478,7 @@ final class CredentialManagementServiceTest extends TestCase {
 		$repository->insert($original);
 
 		$updated = $service->updateForCurrentUser(
-			$original->getId(), 'Renewed key', '', '', time() + 7200, ['example:read']
+			$original->getId(), 'Renewed key', '', time() + 7200, ['example:read']
 		);
 
 		self::assertSame($original->getId(), $updated->getId());
@@ -501,7 +495,7 @@ final class CredentialManagementServiceTest extends TestCase {
 		$repository->insert($original);
 
 		$updated = $service->updateForCurrentUser(
-			$original->getId(), 'Renamed key', '', '', $original->getExpiresAt(), ['example:read']
+			$original->getId(), 'Renamed key', '', $original->getExpiresAt(), ['example:read']
 		);
 
 		self::assertSame($original->getWarningNotifiedAt(), $updated->getWarningNotifiedAt());
@@ -515,7 +509,7 @@ final class CredentialManagementServiceTest extends TestCase {
 		$repository->insert($original);
 
 		$updated = $service->updateForCurrentUser(
-			$original->getId(), 'Reduced grants', '', '', $original->getExpiresAt(), ['example:read']
+			$original->getId(), 'Reduced grants', '', $original->getExpiresAt(), ['example:read']
 		);
 
 		self::assertSame(['example:read'], $updated->getServiceIds());

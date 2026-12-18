@@ -329,8 +329,8 @@ allows a successful run at most once per hour. The job:
 2. loads newly expired credentials
 3. loads credentials expiring within the next seven days
 4. checks the credential results
-5. renders and enqueues one message per credential
-6. marks the respective notification timestamp only after enqueue succeeds
+5. renders each notice and requests personal delivery for a verified owner or direct delivery for a service contact
+6. marks the event after queueing or an explicit opt-out. An opt-out creates no queue entries and is counted separately
 7. calls `markRun()` after the complete scan
 8. releases the lock in `finally`
 
@@ -481,8 +481,8 @@ Users may permanently delete only their own revoked credentials. System administ
 an API service; each endpoint must authorize its own declared service.
 
 Personal credentials store the **native host user primary key** (`User::$id`).
-The XRM `Base3SystemUsermanager` instead expects the current authentication
-identifier to be the exact **login name** (`User::$userid`, the `name` column).
+The host's authentication identifier may be the current exact **login name**
+(`User::$userid`), a different field from the native account ID.
 `KeyHarborAuthentication` therefore verifies the credential and resolves the
 native user through `IUsermanager::getUserById()` before returning the current
 login identifier to `SelectedAccesscontrol`. The native ID must exactly match
@@ -705,4 +705,12 @@ Personal edit/create retains immutable authentication mode for existing credenti
 
 The manual list Reload caption uses the common localized BASE3 vocabulary. Credential management, rotation, revocation and encryption-profile operations are unchanged.
 
-Personal expiry notices use the native account ID and login via notify. Service credentials continue to use a direct address. Configure the personal channels on both expiry types before enabling the job. A recorded marker includes intentional opt-out and does not prove external delivery.
+Personal expiry notices call IMessageService::notify with the native account ID only. A changed login has no impact on notification ownership. The message service resolves the account's current selected destinations; a stored email address is not used for personal delivery. Service credentials continue to use a direct address. Configure the personal channels on both expiry types before enabling the job. A recorded marker includes intentional opt-out and does not prove external delivery.
+
+## Native account deletion
+
+The host account deletion operation injects `ICredentialRepository` and invokes `erasePersonalForOwner($nativeUserId)` to delete all personal credentials and their grants, including still-active keys. This is a trusted storage operation of the already authorized host deletion flow, not an unrestricted public action. No service credentials are deleted because their subjects are independent of human accounts. The host must separately review service contact and issuer metadata. Prevent new account work and drain jobs first; do not reuse the ID until erasure succeeds. The operation has its own transaction and is idempotent.
+
+When MessageHub is installed, also invoke its account erasure contract; see [account identity and deletion](../MessagingFoundation/docs/MessageHub-Integration.md#account-identity-and-deletion). The account deletion operation belongs to the native host, not KeyHarbor.
+
+The database integration test `test/Integration/PersonalCredentialErasureDatabaseTest.php` requires an empty, disposable `BASE3_KEYHARBOR_TEST_DB` named with the prefix `base3_test_`. The connection variables are `BASE3_TEST_DB_HOST`, `BASE3_TEST_DB_USER` and `BASE3_TEST_DB_PASSWORD`. It verifies transaction rollback, scoped deletion and retention of independent service subjects.

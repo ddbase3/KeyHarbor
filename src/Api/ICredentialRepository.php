@@ -30,6 +30,18 @@ use Base3\KeyHarbor\Model\ApiCredential;
 interface ICredentialRepository {
 
 	/**
+	 * Remove every personal credential of the native account, including active,
+	 * expired and revoked keys with their grants. Service subjects are independent.
+	 * The authorized host account deletion flow must prevent new account activity
+	 * and drain pending work first. The ID must not be reused until erasure succeeds.
+	 * @param int|string $ownerUserId Exact native user ID, not a login.
+	 * @return void
+	 * @throws \Throwable On invalid ID or storage failure.
+	 * Side effects: irreversible transactional deletion, idempotent when absent.
+	 */
+	public function erasePersonalForOwner(int|string $ownerUserId): void;
+
+	/**
 	 * Persist a new credential and its complete grant map.
 	 * @param ApiCredential $credential New immutable credential with valid subject.
 	 * @return void

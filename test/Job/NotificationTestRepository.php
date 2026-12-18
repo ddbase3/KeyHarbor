@@ -65,6 +65,13 @@ final class NotificationTestRepository implements ICredentialRepository {
 	public function update(ApiCredential $credential): bool { return false; }
 	public function updateForOwner(ApiCredential $credential, int|string $ownerUserId): bool { return false; }
 
+	public function erasePersonalForOwner(int|string $ownerUserId): void {
+		$this->expired = array_filter($this->expired, static fn(ApiCredential $credential): bool =>
+			$credential->isServiceCredential() || $credential->getOwnerUserId() !== (string)$ownerUserId);
+		$this->expiring = array_filter($this->expiring, static fn(ApiCredential $credential): bool =>
+			$credential->isServiceCredential() || $credential->getOwnerUserId() !== (string)$ownerUserId);
+	}
+
 	public function deleteRevoked(string $id): bool { return false; }
 	public function deleteRevokedForOwner(string $id, int|string $ownerUserId): bool { return false; }
 

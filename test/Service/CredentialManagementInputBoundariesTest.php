@@ -59,50 +59,42 @@ final class CredentialManagementInputBoundariesTest extends TestCase {
 		[$service, $repository] = $this->service($this->user(), false);
 		self::assertCount(2, $service->getAvailableServices());
 		self::assertSame('42', (string)$service->getCurrentUser()->id);
-		$issued = $service->createForCurrentUser('Own key', '', '', null, ['example:read']);
+		$issued = $service->createForCurrentUser('Own key', '', null, ['example:read']);
 		self::assertSame([$issued->getCredential()], $service->listForCurrentUser());
 		self::assertSame([$issued->getCredential()], $repository->listAll());
 	}
 
 	public function testAdministratorListingIncludesBothUserAndServiceCredentials(): void {
 		[$service] = $this->service($this->user(), true);
-		$user = $service->createForCurrentUser('User key', '', '', null, ['example:read'])->getCredential();
+		$user = $service->createForCurrentUser('User key', '', null, ['example:read'])->getCredential();
 		$technical = $service->createForService('service-one', 'Service key', '', '', null, ['example:read' => ['getEntries']])->getCredential();
 		self::assertTrue($service->isCurrentUserAdmin());
 		self::assertSame([$user, $technical], $service->listAllForAdmin());
 		self::assertSame([$user], $service->listForCurrentUser());
 	}
 
-	public function testMissingProfileLoginAndNameFallBackToVerifiedUserId(): void {
+	public function testMissingLoginDoesNotPreventNativeAccountOwnership(): void {
 		$user = $this->user();
 		$user->userid = ' ';
-		$user->name = ' ';
-		$user->lang = '';
 		[$service] = $this->service($user, false);
-		$credential = $service->createForCurrentUser('Fallback key', '', '', null, ['example:read'])->getCredential();
-		self::assertSame('42', $credential->getOwnerLogin());
-		self::assertSame('42', $credential->getOwnerName());
-		self::assertSame('en', $credential->getNotificationLanguage());
+		$credential = $service->createForCurrentUser('Key', '', null, ['example:read'])->getCredential();
+		self::assertSame('42', $credential->getOwnerUserId());
+		self::assertSame('', $credential->getOwnerLogin());
 	}
 
-	public function testOptionalEmailIsAllowedWithoutExpiryButRequiredWithExpiry(): void {
+	public function testPersonalExpiryDoesNotRequireEmail(): void {
 		$user = $this->user();
 		$user->email = '';
 		[$service, $repository] = $this->service($user, false);
-		$credential = $service->createForCurrentUser('No expiry', '', '', null, ['example:read'])->getCredential();
+		$credential = $service->createForCurrentUser('Expiring', '', time() + 3600, ['example:read'])->getCredential();
 		self::assertSame('', $credential->getNotificationAddress());
-		try {
-			$service->createForCurrentUser('Expiring', '', '', time() + 3600, ['example:read']);
-			self::fail('Expiring credentials require a notification address.');
-		} catch (InvalidArgumentException $exception) {
-			self::assertStringContainsString('notification address', $exception->getMessage());
-		}
+		self::assertSame($user->userid, $credential->getOwnerLogin());
 		self::assertCount(1, $repository->listAll());
 	}
 
 	public function testDuplicateAndWhitespaceServiceIdsAreNormalizedBeforePersisting(): void {
 		[$service] = $this->service($this->user(), false);
-		$credential = $service->createForCurrentUser(' Trimmed ', '', '', null, [
+		$credential = $service->createForCurrentUser(' Trimmed ', '', null, [
 			' example:write ', '', 'example:read', 'example:read', ' '
 		])->getCredential();
 		self::assertSame('Trimmed', $credential->getLabel());
@@ -113,7 +105,7 @@ final class CredentialManagementInputBoundariesTest extends TestCase {
 		[$service, $repository] = $this->service($this->user(), false);
 		foreach ([[['example:read']], [null], ['', '  ']] as $services) {
 			try {
-				$service->createForCurrentUser('API key', '', '', null, $services);
+				$service->createForCurrentUser('API key', '', null, $services);
 				self::fail('Invalid service ids were accepted.');
 			} catch (InvalidArgumentException $exception) {
 				self::assertNotSame('', $exception->getMessage());
@@ -126,7 +118,7 @@ final class CredentialManagementInputBoundariesTest extends TestCase {
 		[$service, $repository] = $this->service($this->user(), false);
 		foreach (["bad\nlabel", str_repeat('l', 256)] as $label) {
 			try {
-				$service->createForCurrentUser($label, '', '', null, ['example:read']);
+				$service->createForCurrentUser($label, '', null, ['example:read']);
 				self::fail('Invalid credential label was accepted.');
 			} catch (InvalidArgumentException $exception) {
 				self::assertNotSame('', $exception->getMessage());
@@ -134,7 +126,8 @@ final class CredentialManagementInputBoundariesTest extends TestCase {
 		}
 		foreach (["contact\r@example.invalid", str_repeat('a', 513)] as $address) {
 			try {
-				$service->createForCurrentUser('API key', $address, '', null, ['example:read']);
+				$admin = $this->service($this->user(), true)[0];
+				$admin->createForService('service-one', 'API key', $address, '', null, ['example:read' => ['getEntries']]);
 				self::fail('Invalid notification address was accepted.');
 			} catch (InvalidArgumentException $exception) {
 				self::assertNotSame('', $exception->getMessage());
@@ -147,7 +140,7 @@ final class CredentialManagementInputBoundariesTest extends TestCase {
 		[$service, $repository] = $this->service($this->user(), false);
 		$this->expectException(InvalidArgumentException::class);
 		$this->expectExceptionMessage('Credential ids must contain 32 lowercase hexadecimal characters.');
-		$service->updateForCurrentUser('UPPER_OR_INVALID', 'Changed', '', '', null, ['example:read']);
+		$service->updateForCurrentUser('UPPER_OR_INVALID', 'Changed', '', null, ['example:read']);
 	}
 
 	public function testTechnicalResourceConstraintsRequireTheServiceToDeclareAttributes(): void {

@@ -101,6 +101,11 @@ final class AuthenticationTestRepository implements ICredentialRepository {
 		return $this->update($credential);
 	}
 
+	public function erasePersonalForOwner(int|string $ownerUserId): void {
+		$this->credentialsByPublicId = array_filter($this->credentialsByPublicId, static fn(ApiCredential $credential): bool =>
+			$credential->isServiceCredential() || $credential->getOwnerUserId() !== (string)$ownerUserId);
+	}
+
 	public function deleteRevoked(string $id): bool {
 		return false;
 	}

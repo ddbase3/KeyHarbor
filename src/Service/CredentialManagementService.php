@@ -110,7 +110,6 @@ final class CredentialManagementService {
 	 */
 	public function createForCurrentUser(
 		string $label,
-		string $notificationAddress,
 		string $notificationLanguage,
 		?int $expiresAt,
 		array $serviceIds,
@@ -119,11 +118,6 @@ final class CredentialManagementService {
 		$user = $this->getCurrentUser();
 		$label = $this->normalizeLabel($label);
 		$expiresAt = $this->normalizeExpiresAt($expiresAt);
-		$notificationAddress = $this->normalizeNotificationAddress(
-			$notificationAddress,
-			(string)($user->email ?? ''),
-			$expiresAt
-		);
 		$notificationLanguage = $this->normalizeNotificationLanguage(
 			$notificationLanguage,
 			(string)($user->lang ?? '')
@@ -135,12 +129,12 @@ final class CredentialManagementService {
 			? $this->secretCipher->encrypt($generatedToken->getSecret())
 			: null;
 		$ownerLogin = trim((string)($user->userid ?? ''));
-		if ($ownerLogin === '') {
-			$ownerLogin = (string)$user->id;
+		if ((string)$user->id === 'internal' || $ownerLogin === 'internal') {
+			throw new InvalidArgumentException('A native account is required.');
 		}
 		$ownerName = trim((string)($user->name ?? ''));
 		if ($ownerName === '') {
-			$ownerName = $ownerLogin;
+			$ownerName = $ownerLogin !== '' ? $ownerLogin : (string)$user->id;
 		}
 
 		$credential = new ApiCredential(
@@ -149,7 +143,7 @@ final class CredentialManagementService {
 			(string)$user->id,
 			$ownerLogin,
 			$ownerName,
-			$notificationAddress,
+			'',
 			$notificationLanguage,
 			$label,
 			$generatedToken->getSecretHash(),
@@ -373,7 +367,6 @@ final class CredentialManagementService {
 	public function updateForCurrentUser(
 		string $credentialId,
 		string $label,
-		string $notificationAddress,
 		string $notificationLanguage,
 		?int $expiresAt,
 		array $serviceIds
@@ -390,11 +383,7 @@ final class CredentialManagementService {
 		$expiresAt = $this->normalizeExpiresAt($expiresAt, $credential);
 		$updated = $credential->withManagementData(
 			$this->normalizeLabel($label),
-			$this->normalizeNotificationAddress(
-				$notificationAddress,
-				(string)($user->email ?? ''),
-				$expiresAt
-			),
+			'',
 			$this->normalizeNotificationLanguage(
 				$notificationLanguage,
 				(string)($user->lang ?? '')

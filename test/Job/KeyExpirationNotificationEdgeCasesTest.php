@@ -60,6 +60,17 @@ final class KeyExpirationNotificationEdgeCasesTest extends TestCase {
 		self::assertSame(1, $job->getPriority());
 	}
 
+	public function testOptOutIsProcessedOnceWithoutDirectMail(): void {
+		$messages = new NotificationTestMessageService();
+		$messages->optOut = true;
+		$repository = new NotificationTestRepository([$this->credential('a', time() - 10)], []);
+		$job = $this->job($repository, messages: $messages);
+		$job->setExecutionPolicy(new NotificationTestPolicy());
+		self::assertStringContainsString('queued: 0; failed: 0; opted out: 1', $job->go());
+		self::assertSame([], $messages->messages);
+		self::assertCount(1, $repository->expiryMarks);
+	}
+
 	public function testExpiredNotificationPreservesRecipientAndSecurityMetadata(): void {
 		$credential = $this->credential('a', time() - 10);
 		$messages = new NotificationTestMessageService();
@@ -79,7 +90,7 @@ final class KeyExpirationNotificationEdgeCasesTest extends TestCase {
 			'keyharbor_notification_kind' => 'expired'
 		], $message->getMetadata());
 		self::assertSame([], $message->getRecipients());
-		self::assertSame([['42', $credential->getOwnerLogin()]], $messages->targets);
+		self::assertSame(['42'], $messages->targets);
 		self::assertSame(1, $policy->markCount);
 	}
 

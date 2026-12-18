@@ -130,7 +130,7 @@ Authentication authorization fails with `service_not_found` if a consumer asks f
 
 KeyHarbor implements both `IApiCredentialService` and `ICredentialAccess`.
 
-For request-level authentication, `KeyHarborAuthentication` verifies a bearer or HMAC credential and resolves a personal credential's native `User::$id` via `IUsermanager::getUserById()`. For the XRM host it returns the current exact `User::$userid` login expected by `SelectedAccesscontrol`, never the stored primary key or a historic login snapshot. Unresolved accounts are denied. Service credentials never establish a human session.
+For request-level authentication, `KeyHarborAuthentication` verifies a bearer or HMAC credential and resolves a personal credential's native `User::$id` via `IUsermanager::getUserById()`. It returns the current exact `User::$userid` authentication identifier for hosts using `SelectedAccesscontrol`, never the stored primary key or a historic login snapshot. Unresolved accounts are denied. Service credentials never establish a human session.
 
 The consuming service then calls:
 
@@ -283,7 +283,7 @@ No. Bearer secret plaintext is not persisted, and administrators do not have a r
 - credentials that have just expired
 - credentials expiring within the next seven days
 
-For each due credential it renders and enqueues a message through the MessagingFoundation interfaces. The notification timestamp is marked only after the message has been successfully enqueued.
+For each due credential it renders and enqueues a message through the MessagingFoundation interfaces. A successful enqueue or an explicit opt-out marks the event as processed.
 
 The job has an hourly interval policy and also uses an atomic state-store lock with a 15-minute TTL to prevent concurrent runs.
 
@@ -299,7 +299,7 @@ The default template context includes:
 - system name
 - credential management URL
 
-The recipient is the credential notification address. Message metadata also contains the credential id, public id, owner user id, and notification kind.
+For personal keys MessageHub receives only the stored native ID and resolves current authorized destinations. The login is not part of notification ownership. A service key uses a separate direct contact. Message metadata also contains the credential id, public id, owner user id, and notification kind.
 
 ## Does KeyHarbor itself deliver email or other messages?
 
@@ -307,9 +307,9 @@ No. KeyHarbor renders and enqueues messages through the messaging contracts. The
 
 ## How is the notification address selected?
 
-During creation or update, an explicitly entered notification address is used first. If it is empty, the current user's email address is used as the default.
+Personal keys require no address, even when they expire. Configure both keyharborexpiring and keyharborexpired in My Notifications. Messenger delivery requires inbox access. A mail channel uses the current account email. Account lookup failures never trigger a direct email.
 
-An expiring credential must have a non-empty notification address.
+Technical service credentials have no personal inbox. They require a direct contact for expiry. On creation the administrator email can supply the initial contact if omitted. Check the recipient and direct transport before enabling delivery.
 
 ## What is logged by KeyHarbor?
 

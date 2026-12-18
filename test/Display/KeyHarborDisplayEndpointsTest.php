@@ -54,7 +54,7 @@ final class KeyHarborDisplayEndpointsTest extends TestCase {
 
 	public function testUserJsonListContainsOnlyOwnedCredentialsAndNotSecrets(): void {
 		[$display, $repository, $management] = $this->context('user', ['mode' => 'list']);
-		$management->createForCurrentUser('Visible', '', '', null, ['example:read']);
+		$management->createForCurrentUser('Visible', '', null, ['example:read']);
 		$management->createForService('not-available', 'Service', '', 'en', null, ['example:read' => ['getEntries']]);
 		$body = $this->json($display);
 		self::assertTrue($body['ok']);
@@ -71,11 +71,11 @@ final class KeyHarborDisplayEndpointsTest extends TestCase {
 	public function testPersonalGridPagesOnlyOwnedUserCredentialsEvenWithInjectedScope(): void {
 		[, $repository, $management] = $this->context('user', []);
 		foreach (['Gamma', 'Alpha', 'Beta'] as $label) {
-			$management->createForCurrentUser($label, '', '', null, ['example:read']);
+			$management->createForCurrentUser($label, '', null, ['example:read']);
 		}
 		$management->createForService('technical', 'Aardvark', '', 'en', null, ['example:read' => ['getEntries']]);
 		[, , $foreignManagement] = $this->context('user', [], repository: $repository, userId: 99);
-		$foreignManagement->createForCurrentUser('Aardvark foreign owner', '', '', null, ['example:read']);
+		$foreignManagement->createForCurrentUser('Aardvark foreign owner', '', null, ['example:read']);
 		$query = ['mode' => 'list', 'page' => 2, 'pageSize' => 1, 'sort' => 'label', 'direction' => 'asc', 'status' => 'active', 'search' => 'a', 'owner_user_id' => '999', 'serviceOnly' => true];
 		[$display] = $this->context('user', $query, repository: $repository, adminAllowed: false);
 		$body = $this->json($display);
@@ -107,7 +107,7 @@ final class KeyHarborDisplayEndpointsTest extends TestCase {
 			'mode' => 'update', 'label' => 'Changed', 'notification_language' => 'de',
 			'notification_address' => 'notify@example.test', 'service_ids' => ['example:write']
 		]);
-		$credential = $management->createForCurrentUser('Original', '', '', null, ['example:read'])->getCredential();
+		$credential = $management->createForCurrentUser('Original', '', null, ['example:read'])->getCredential();
 		[$display] = $this->context('user', [
 			'mode' => 'update', 'credential_id' => $credential->getId(),
 			'label' => 'Changed', 'notification_language' => 'de',
@@ -123,7 +123,7 @@ final class KeyHarborDisplayEndpointsTest extends TestCase {
 
 	public function testUserRequestCanRotateRevokeAndDeleteCredential(): void {
 		[$display, $repository, $management] = $this->context('user', []);
-		$issued = $management->createForCurrentUser('Rotatable', '', '', null, ['example:read']);
+		$issued = $management->createForCurrentUser('Rotatable', '', null, ['example:read']);
 		$id = $issued->getCredential()->getId();
 		[$rotation] = $this->context('user', ['mode' => 'rotate', 'credential_id' => $id], repository: $repository);
 		$rotated = $this->json($rotation);
@@ -174,7 +174,7 @@ final class KeyHarborDisplayEndpointsTest extends TestCase {
 
 	public function testAdminListShowsTechnicalCredentialsWithExplicitSubjects(): void {
 		[$display, $repository, $management] = $this->context('admin', ['mode' => 'list']);
-		$management->createForCurrentUser('User', '', '', null, ['example:read']);
+		$management->createForCurrentUser('User', '', null, ['example:read']);
 		$management->createForService('contourz', 'Service', '', 'en', null, ['example:read' => ['getEntries']]);
 		$body = $this->json($display);
 		self::assertTrue($body['ok']);
@@ -187,7 +187,7 @@ final class KeyHarborDisplayEndpointsTest extends TestCase {
 
 	public function testServiceOnlyAdminListExcludesUserCredentials(): void {
 		[$display, $repository, $management] = $this->context('service_admin', ['mode' => 'list']);
-		$management->createForCurrentUser('User', '', '', null, ['example:read']);
+		$management->createForCurrentUser('User', '', null, ['example:read']);
 		$management->createForService('contourz', 'Service', '', 'en', null, ['example:read' => ['getEntries']]);
 		$body = $this->json($display);
 		self::assertTrue($body['ok']);
@@ -197,7 +197,7 @@ final class KeyHarborDisplayEndpointsTest extends TestCase {
 
 	public function testAdminGridPagesFilterAndSortBeforePagination(): void {
 		[, $repository, $management] = $this->context('admin', []);
-		$management->createForCurrentUser('User credential', '', '', null, ['example:read']);
+		$management->createForCurrentUser('User credential', '', null, ['example:read']);
 		foreach (['Gamma', 'Alpha', 'Beta'] as $label) {
 			$management->createForService(strtolower($label), $label, '', 'en', null, ['example:read' => ['getEntries']]);
 		}
@@ -639,7 +639,7 @@ final class KeyHarborDisplayEndpointsTest extends TestCase {
 
 	public function testUserJsonDetectsExpiredCredentialsWithoutDisclosingStoredSecrets(): void {
 		[$display, $repository, $management] = $this->context('user', ['mode' => 'list']);
-		$credential = $management->createForCurrentUser('Expiring', '', '', null, ['example:read'])->getCredential();
+		$credential = $management->createForCurrentUser('Expiring', '', null, ['example:read'])->getCredential();
 		$repository->update($credential->withManagementData(
 			$credential->getLabel(), $credential->getNotificationAddress(), $credential->getNotificationLanguage(),
 			time() - 30, $credential->getServiceIds()

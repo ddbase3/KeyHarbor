@@ -49,6 +49,27 @@ final class DatabaseCredentialRepository implements ICredentialRepository {
 		$this->insertGrants($credential);
 	}
 
+	public function erasePersonalForOwner(int|string $ownerUserId): void {
+		$id = (string)$ownerUserId;
+		if (trim($id) === '' || $id === 'internal') {
+			throw new \InvalidArgumentException('Invalid native user identity.');
+		}
+		$this->database->connect();
+		$where = "subject_type='user' AND BINARY owner_user_id=" . $this->quote($id);
+		$this->database->beginTransaction();
+		try {
+			$this->database->nonQuery('DELETE FROM ' . self::TABLE_GRANT
+				. ' WHERE credential_id IN (SELECT id FROM ' . self::TABLE_KEY . ' WHERE ' . $where . ')');
+			if ($this->database->isError()) throw new \RuntimeException('Credential grant erasure failed.');
+			$this->database->nonQuery('DELETE FROM ' . self::TABLE_KEY . ' WHERE ' . $where);
+			if ($this->database->isError()) throw new \RuntimeException('Personal credential erasure failed.');
+			$this->database->commit();
+		} catch (\Throwable $error) {
+			$this->database->rollback();
+			throw $error;
+		}
+	}
+
 	public function getById(string $id): ?ApiCredential {
 		return $this->getOne('id=' . $this->quote($id));
 	}

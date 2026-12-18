@@ -53,11 +53,7 @@ $t = static function(string $key) use ($translations): string {
 						</select>
 						<small class="keyharbor-credential-hint" id="<?php echo $e($id); ?>-auth-help"><?php echo $e($t('authentication_help')); ?></small>
 					</label>
-					<label>
-						<span><?php echo $e($t('notification_address')); ?></span>
-						<input type="text" maxlength="512" autocomplete="email" data-field="notification_address" placeholder="user@example.org" aria-describedby="<?php echo $e($id); ?>-notification-help">
-						<small class="keyharbor-credential-hint" id="<?php echo $e($id); ?>-notification-help"><?php echo $e($t('notification_help')); ?></small>
-					</label>
+					<p class="keyharbor-credential-hint"><?php echo $e($t('notification_help')); ?></p>
 					<label>
 						<span><?php echo $e($t('language')); ?></span>
 						<input type="text" maxlength="24" autocomplete="off" data-field="notification_language" placeholder="en">
@@ -118,7 +114,7 @@ $t = static function(string $key) use ($translations): string {
 	const tokenModeNote = tokenContent.querySelector('[data-token-mode-note]');
 	const fields = {
 		id: field('credential_id'), label: field('label'), authenticationMode: field('authentication_mode'),
-		notificationAddress: field('notification_address'), notificationLanguage: field('notification_language'),
+		notificationLanguage: field('notification_language'),
 		expiresEnabled: field('expires_enabled'), expiresAt: field('expires_at')
 	};
 	const lifetime = new AbortController();
@@ -200,7 +196,6 @@ $t = static function(string $key) use ($translations): string {
 	function updateExpiration() {
 		fields.expiresAt.disabled = !fields.expiresEnabled.checked;
 		fields.expiresAt.required = fields.expiresEnabled.checked;
-		fields.notificationAddress.required = fields.expiresEnabled.checked;
 		if (fields.expiresEnabled.checked && !fields.expiresAt.value) {
 			fields.expiresAt.value = toLocalDateTime(Math.floor(Date.now() / 1000) + 90 * 24 * 3600);
 		}
@@ -221,7 +216,6 @@ $t = static function(string $key) use ($translations): string {
 		fields.label.value = existing ? credential.label : '';
 		fields.authenticationMode.value = existing ? credential.auth_mode : 'bearer';
 		fields.authenticationMode.disabled = existing;
-		fields.notificationAddress.value = existing ? credential.notification_address : profile.email;
 		fields.notificationLanguage.value = existing ? credential.notification_language : (profile.language || 'en');
 		fields.expiresEnabled.checked = existing && credential.expires_at != null;
 		fields.expiresAt.value = fields.expiresEnabled.checked ? toLocalDateTime(credential.expires_at) : '';
@@ -244,7 +238,6 @@ $t = static function(string $key) use ($translations): string {
 		dialog.execute('clearStatus');
 		if (!fields.label.value.trim()) return validationError('validation_label_required', fields.label);
 		if (fields.expiresEnabled.checked && !fields.expiresAt.value) return validationError('validation_expiration_required', fields.expiresAt);
-		if (fields.expiresEnabled.checked && !fields.notificationAddress.value.trim()) return validationError('validation_notification_required', fields.notificationAddress);
 		const serviceIds = Array.from(serviceList.querySelectorAll('[data-service-grant]:checked')).map(input => input.value);
 		if (serviceIds.length === 0) return validationError('validation_service_required', serviceList.querySelector('input'));
 		const expiresAt = fields.expiresEnabled.checked ? Math.floor(new Date(fields.expiresAt.value).getTime() / 1000) : null;
@@ -252,7 +245,7 @@ $t = static function(string $key) use ($translations): string {
 		const mode = fields.id.value ? 'update' : 'create';
 		await mutate({
 			mode, credential_id: fields.id.value, label: fields.label.value,
-			authentication_mode: fields.authenticationMode.value, notification_address: fields.notificationAddress.value,
+			authentication_mode: fields.authenticationMode.value,
 			notification_language: fields.notificationLanguage.value, expires_at: expiresAt, service_ids: serviceIds
 		}, mode === 'create' ? 'created_success' : 'updated_success');
 	}
@@ -539,7 +532,7 @@ $t = static function(string $key) use ($translations): string {
 				{ key: 'auth_mode', label: t('meta_mode'), width: 150, render(value) { return gridModule.createCellPill(t(value === 'hmac' ? 'authentication_hmac' : 'authentication_bearer'), { tone: 'category' }); } },
 				{ key: 'created_at', label: t('meta_created'), width: 160, render(value) { return formatDate(value); } },
 				{ key: 'expires_at', label: t('meta_expiration'), width: 150, render(value) { return value ? formatDate(value) : t('permanent'); } },
-				{ key: 'notification_address', label: t('meta_notifications'), width: 180, render(value) { return gridModule.createCellLabel(value || t('not_configured')); } },
+				{ key: 'notification_language', label: t('language'), width: 130, render(value) { return gridModule.createCellLabel(value); } },
 				{ key: 'status', label: t('status'), width: 130, render(value) {
 					const pill = gridModule.createStatusPill(statusLabel(value), value === 'revoked' ? 'denied' : value);
 					if (value === 'expired') pill.title = t('rotate_expired_help');

@@ -39,15 +39,17 @@ final class NotificationTestMessageService implements IMessageService {
 
 	/** @var array<int,Message> */
 	public array $messages = [];
+	public bool $optOut = false;
 	public bool $failNext = false;
 	public array $targets = [];
 
-	public function notify(Message $message, string $userId, string $login, bool $immediate = false, ?int $notBefore = null): array {
+	public function notify(Message $message, int|string $userId, bool $immediate = false, ?int $notBefore = null): array {
 		if ($this->failNext) {
 			$this->failNext = false;
 			throw new \RuntimeException('Queue failure');
 		}
-		$this->targets[] = [$userId, $login];
+		$this->targets[] = $userId;
+		if ($this->optOut) return [];
 		return ['test' => $this->enqueue($message)];
 	}
 
