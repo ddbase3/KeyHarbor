@@ -60,6 +60,10 @@ final class ManagementTestClassMap implements IClassMap {
 
 	public function generate($regenerate = false): void {}
 
+	public function getInterfaces(): array { throw new \LogicException('Interface discovery is not part of this fixture'); }
+
+	public function getClassesByInterface(string $interface): array { throw new \LogicException('Implementation discovery is not part of this fixture'); }
+
 	public function getApps() {
 		return [];
 	}
