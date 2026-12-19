@@ -714,3 +714,11 @@ The host account deletion operation injects `ICredentialRepository` and invokes 
 When MessageHub is installed, also invoke its account erasure contract; see [account identity and deletion](../MessagingFoundation/docs/MessageHub-Integration.md#account-identity-and-deletion). The account deletion operation belongs to the native host, not KeyHarbor.
 
 The database integration test `test/Integration/PersonalCredentialErasureDatabaseTest.php` requires an empty, disposable `BASE3_KEYHARBOR_TEST_DB` named with the prefix `base3_test_`. The connection variables are `BASE3_TEST_DB_HOST`, `BASE3_TEST_DB_USER` and `BASE3_TEST_DB_PASSWORD`. It verifies transaction rollback, scoped deletion and retention of independent service subjects.
+
+## PrivacyDesk owner participation
+
+See [PRIVACY.md](PRIVACY.md#privacydesk-owner-participation) for the request scopes, export projection, and actual retention and processing boundaries. No new required deployment configuration.
+
+### Verification
+
+The owner participant and repository tests live in this module’s `test/` directory. Run PHP lint and the module PHPUnit suite on the supported PHP version; run the existing identity/erasure integration fixture against a dedicated, empty `base3_test_*` MySQL/MariaDB database. Do not run that fixture against production. The supplied archive was checked for ZIP integrity, exact differential scope, repeat extraction, PHP lexical structure and all twelve translation catalogs. PHP and PHPUnit were unavailable in the build environment; execution and concurrent host verification are not certified.

@@ -142,7 +142,7 @@ final class DatabaseCredentialQueryBoundariesTest extends TestCase {
 		self::assertSame([], $repository->listByOwner('42', $query, $total));
 		self::assertSame(123, $total);
 		$count = $database->scalarQueries[0];
-		self::assertStringContainsString("subject_type='user' AND owner_user_id='42'", $count);
+		self::assertStringContainsString("subject_type='user' AND BINARY owner_user_id='42'", $count);
 		self::assertStringContainsString("LOCATE(LOWER('0')", $count);
 		self::assertStringContainsString(")='active'", $count);
 		self::assertSame(str_replace('SELECT COUNT(*)', 'SELECT *', $count) . ' ORDER BY hmac_enabled ASC, id ASC LIMIT 50 OFFSET 100', $database->multiQueries[0]);

@@ -489,3 +489,22 @@ The definition itself does not store user data. Custom text, additional locales 
 Personal expiration notices send only the native ID to MessageHub for preference resolution. The enabled external providers can receive key labels, public identifiers and expiry information. Restrict allowed channels accordingly. Queue and inbox copies have separate retention from credential records.
 
 The native host account deletion operation can now call `ICredentialRepository::erasePersonalForOwner` to remove active, expired and revoked personal credentials, encrypted HMAC secrets and all associated grants. The database operation is transactional and scoped to the exact native ID and user subject. It preserves independently owned service subjects. The host must quiesce account activity and drain jobs before deletion and must not reuse the native ID until erasure succeeds. Service issuer/contact data, external notifications, security logs, nonce expiry and backups require the applicable separate retention and deletion procedures. No automatic host deletion hook or public erasure endpoint is installed.
+
+## PrivacyDesk owner participation
+
+KeyHarborPrivacyProvider is discovered through the existing IPrivacyProvider contract. It uses the selected DatabaseCredentialRepository behind ICredentialRepository. The existing `privacydesk.instance_id` and the selected default authority must match exactly.
+
+- Access includes personal key metadata, lifecycle and notification markers and service/operation/resource grants. Technical service credentials expose only the verified account's issuer association and recorded login/name, not unrelated service contact information or grants. No tokens, hashes, ciphertext, nonces, or encryption keys are selected for export.
+- Portability projects the personal credential label and notification language; the controller determines applicability.
+- For authorized rectification, specify `KeyHarbor.scope = refresh_native_identity`. Current native account login and display name replace the stored copies for the exact owner/issuer. No arbitrary request-supplied identity, credential subject or grant is applied.
+- For authorized erasure, specify `KeyHarbor.scope = revoked_personal_credential` and `KeyHarbor.credential_id`. Only a revoked personal credential for the exact native owner is erased through the existing repository deletion operation, with scoped row locking and transactional grant deletion. An unrelated or absent credential returns no data; an active credential requires revocation first.
+- Account-wide erasure still requires the authorized host to quiesce activity. Service issuer erasure, external notification copies, logs and other derived data need their actual owners. General restriction/release, consent, and automatic credential retention with holds are not implemented by this projection.
+
+The provider writes no archive, and adds no schema, job, credential type or setting. The existing PrivacyDesk workflow assembles and retains exports. The export projection is not a claim of full account erasure or compliance.
+
+## Retired native account credential access (5.0.2)
+
+Personal credential authentication and service grant use require that the existing
+native usermanager resolve the exact credential owner. A retired or unavailable
+account is denied. Credential rows, owner metadata and separate verified technical
+service identities remain unchanged. No additional recipient or store is added.

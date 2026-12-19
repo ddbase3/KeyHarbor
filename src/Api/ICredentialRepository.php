@@ -126,7 +126,7 @@ interface ICredentialRepository {
 	 * @param string $id Credential id.
 	 * @return bool True if deleted; false if missing or not revoked.
 	 * @throws \Throwable If storage fails.
-	 * Side effect: deletes the credential and its service/operation grants.
+	 * Side effect: transactionally deletes the credential and its service/operation grants.
 	 */
 	public function deleteRevoked(string $id): bool;
 
@@ -136,7 +136,7 @@ interface ICredentialRepository {
 	 * @param int|string $ownerUserId Verified current user id.
 	 * @return bool True if deleted; false if absent, unowned, revoked=false or service subject.
 	 * @throws \Throwable If storage fails.
-	 * Invariant: service credentials cannot be deleted by user-scoped operations.
+	 * Invariant: service credentials cannot be deleted by user-scoped operations. The exact owner and revocation condition are rechecked under the credential row lock before deleting grants.
 	 */
 	public function deleteRevokedForOwner(string $id, int|string $ownerUserId): bool;
 

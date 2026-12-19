@@ -70,6 +70,98 @@ final class DatabaseCredentialRepository implements ICredentialRepository {
 		}
 	}
 
+	/**
+	 * Read an exact native account's credential metadata and technical issuer
+	 * associations, excluding hashes, ciphertext, nonces and usable secrets.
+	 * @param string $ownerUserId Verified native ID
+	 * @param string $after Exclusive credential ID
+	 * @param int $limit Maximum rows, 1 to 101
+	 * @param bool $portable Limit projection to supplied personal metadata
+	 * @return list<array<string,mixed>> Ordered owner metadata
+	 * @throws \Throwable On invalid scope or storage failure
+	 */
+	public function privacyPage(string $ownerUserId, string $after, int $limit, bool $portable): array {
+		if (trim($ownerUserId) === '' || $ownerUserId === 'internal' || $limit < 1 || $limit > 101) {
+			throw new \InvalidArgumentException('Invalid credential privacy scope.');
+		}
+		$this->database->connect();
+		$rows = $this->database->multiQuery(
+			'SELECT id, public_id, owner_userid, owner_name, notification_address, notification_language, label, '
+			. 'hmac_enabled, created_at, expires_at, revoked_at, warning_notified_at, expiry_notified_at, subject_type '
+			. 'FROM ' . self::TABLE_KEY . ' WHERE BINARY owner_user_id=' . $this->quote($ownerUserId)
+			. ($portable ? " AND subject_type='user'" : '')
+			. ' AND id>' . $this->quote($after) . ' ORDER BY id ASC LIMIT ' . $limit
+		);
+		if ($this->database->isError()) {
+			throw new \RuntimeException('Credential privacy read failed.');
+		}
+		$ids = [];
+		foreach ($rows as $row) {
+			if ($row['subject_type'] === 'user') {
+				$ids[] = (string)$row['id'];
+			}
+		}
+		$grants = $portable ? [] : $this->loadGrants($ids);
+		if ($this->database->isError()) {
+			throw new \RuntimeException('Credential grant privacy read failed.');
+		}
+		$records = [];
+		foreach ($rows as $row) {
+			$id = (string)$row['id'];
+			if ($row['subject_type'] === 'service') {
+				$records[] = [
+					'id' => $id,
+					'kind' => 'technical_issuer',
+					'owner_login' => $row['owner_userid'],
+					'owner_name' => $row['owner_name'],
+					'created_at' => $row['created_at']
+				];
+				continue;
+			}
+			if ($row['subject_type'] !== 'user') {
+				throw new \RuntimeException('Unknown credential subject.');
+			}
+			if ($portable) {
+				$records[] = [
+					'id' => $id,
+					'kind' => 'personal_credential',
+					'label' => $row['label'],
+					'notification_language' => $row['notification_language']
+				];
+				continue;
+			}
+			$metadata = array_intersect_key($row, array_flip([
+				'id', 'public_id', 'owner_userid', 'owner_name', 'notification_address', 'notification_language',
+				'label', 'hmac_enabled', 'created_at', 'expires_at', 'revoked_at', 'warning_notified_at', 'expiry_notified_at', 'subject_type'
+			]));
+			$records[] = ['kind' => 'personal_credential'] + $metadata + ['grants' => $grants[$id] ?? []];
+		}
+		return $records;
+	}
+
+	/**
+	 * Refresh personal and service-issuer display metadata from the verified
+	 * native account. Do not change credential subject, token or operation grants.
+	 * @param string $ownerUserId Exact native account ID
+	 * @param string $login Current trusted native login
+	 * @param string $name Current trusted display name
+	 * @return void
+	 * @throws \Throwable On invalid identity or storage failure
+	 */
+	public function refreshPrivacyIdentity(string $ownerUserId, string $login, string $name): void {
+		if (trim($ownerUserId) === '' || $ownerUserId === 'internal' || trim($login) === '') {
+			throw new \InvalidArgumentException('Invalid credential owner identity.');
+		}
+		$this->database->connect();
+		$this->database->nonQuery('UPDATE ' . self::TABLE_KEY
+			. ' SET owner_userid=' . $this->quote($login) . ', owner_name=' . $this->quote($name)
+			. ' WHERE BINARY owner_user_id=' . $this->quote($ownerUserId));
+		if ($this->database->isError()) {
+			throw new \RuntimeException('Credential identity rectification failed.');
+		}
+	}
+
+
 	public function getById(string $id): ?ApiCredential {
 		return $this->getOne('id=' . $this->quote($id));
 	}
@@ -81,7 +173,7 @@ final class DatabaseCredentialRepository implements ICredentialRepository {
 	public function getByOwner(string $id, int|string $ownerUserId): ?ApiCredential {
 		return $this->getOne(
 			'id=' . $this->quote($id) .
-			' AND subject_type=\'user\' AND owner_user_id=' . $this->quote((string)$ownerUserId)
+			' AND subject_type=\'user\' AND BINARY owner_user_id=' . $this->quote((string)$ownerUserId)
 		);
 	}
 
@@ -98,7 +190,7 @@ final class DatabaseCredentialRepository implements ICredentialRepository {
 
 	private function listCredentials(?array $query, ?int &$total, ?string $ownerUserId): array {
 		$this->database->connect();
-		$conditions = $ownerUserId === null ? [] : ["subject_type='user'", 'owner_user_id=' . $this->quote($ownerUserId)];
+		$conditions = $ownerUserId === null ? [] : ["subject_type='user'", 'BINARY owner_user_id=' . $this->quote($ownerUserId)];
 		$where = $conditions === [] ? '' : ' WHERE ' . implode(' AND ', $conditions);
 		$order = 'created_at DESC, id ASC';
 		$limit = '';
@@ -172,7 +264,7 @@ final class DatabaseCredentialRepository implements ICredentialRepository {
 		return $this->performUpdate(
 			$credential,
 			'id=' . $this->quote($credential->getId()) .
-			' AND subject_type=\'user\' AND owner_user_id=' . $this->quote($ownerUserId)
+			' AND subject_type=\'user\' AND BINARY owner_user_id=' . $this->quote($ownerUserId)
 		);
 	}
 
@@ -198,7 +290,7 @@ final class DatabaseCredentialRepository implements ICredentialRepository {
 		return $this->performDelete(
 			$id,
 			'id=' . $this->quote($id) .
-			' AND subject_type=\'user\' AND owner_user_id=' . $this->quote($ownerUserId) .
+			' AND subject_type=\'user\' AND BINARY owner_user_id=' . $this->quote($ownerUserId) .
 			' AND revoked_at IS NOT NULL'
 		);
 	}
@@ -265,6 +357,9 @@ final class DatabaseCredentialRepository implements ICredentialRepository {
 		$row = $this->database->singleQuery(
 			'SELECT * FROM ' . self::TABLE_KEY . ' WHERE ' . $where . ' LIMIT 1'
 		);
+		if ($this->database->isError()) {
+			throw new \RuntimeException('Credential lookup failed.');
+		}
 		if (!is_array($row)) {
 			return null;
 		}
@@ -327,15 +422,30 @@ final class DatabaseCredentialRepository implements ICredentialRepository {
 
 	private function performDelete(string $id, string $where): bool {
 		$this->database->connect();
-		$this->database->nonQuery(
-			'DELETE FROM ' . self::TABLE_GRANT .
-				' WHERE credential_id=' . $this->quote($id)
-		);
-		$this->database->nonQuery(
-			'DELETE FROM ' . self::TABLE_KEY . ' WHERE ' . $where . ' LIMIT 1'
-		);
-
-		return $this->getById($id) === null;
+		$this->database->beginTransaction();
+		try {
+			$row = $this->database->singleQuery('SELECT id FROM ' . self::TABLE_KEY . ' WHERE ' . $where . ' FOR UPDATE');
+			if ($this->database->isError()) {
+				throw new \RuntimeException('Credential deletion scope lookup failed.');
+			}
+			if ($row === null) {
+				$this->database->rollback();
+				return false;
+			}
+			$this->database->nonQuery('DELETE FROM ' . self::TABLE_GRANT . ' WHERE credential_id=' . $this->quote($id));
+			if ($this->database->isError()) {
+				throw new \RuntimeException('Credential grant deletion failed.');
+			}
+			$this->database->nonQuery('DELETE FROM ' . self::TABLE_KEY . ' WHERE ' . $where . ' LIMIT 1');
+			if ($this->database->isError() || $this->database->affectedRows() !== 1) {
+				throw new \RuntimeException('Credential deletion failed.');
+			}
+			$this->database->commit();
+			return true;
+		} catch (\Throwable $error) {
+			$this->database->rollback();
+			throw $error;
+		}
 	}
 
 	private function credentialValues(ApiCredential $credential): string {

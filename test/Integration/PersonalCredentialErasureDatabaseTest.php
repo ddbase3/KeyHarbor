@@ -34,6 +34,17 @@ final class PersonalCredentialErasureDatabaseTest extends TestCase {
 			$db->nonQuery("INSERT INTO base3_keyharbor_grant (credential_id,service_id,created_at) VALUES ('$id','example',1)");
 		}
 		$repository = new DatabaseCredentialRepository($db);
+		$records = $repository->privacyPage('42', '', 20, false);
+		self::assertSame(['active', 'revoked', 'technical'], array_column($records, 'id'));
+		self::assertSame('technical_issuer', $records[2]['kind']);
+		self::assertArrayNotHasKey('notification_address', $records[2]);
+		self::assertArrayNotHasKey('secret_hash', $records[0]);
+		$records = $repository->privacyPage('42', 'active', 1, true);
+		self::assertSame(['revoked'], array_column($records, 'id'));
+		$repository->refreshPrivacyIdentity('42', 'new-login', 'New name');
+		self::assertSame('new-login', $db->scalarQuery("SELECT owner_userid FROM base3_keyharbor_key WHERE id='technical'"));
+		self::assertSame('', $db->scalarQuery("SELECT owner_userid FROM base3_keyharbor_key WHERE id='other'"));
+
 		$db->nonQuery("CREATE TRIGGER fail_credential_delete BEFORE DELETE ON base3_keyharbor_key FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='test rollback'");
 		try {
 			$repository->erasePersonalForOwner('42');
@@ -49,6 +60,25 @@ final class PersonalCredentialErasureDatabaseTest extends TestCase {
 		self::assertNull($repository->getByPublicId('revoked'));
 		self::assertSame(['other','technical'], $db->listQuery('SELECT id FROM base3_keyharbor_key ORDER BY id'));
 		self::assertSame(['other','technical'], $db->listQuery('SELECT credential_id FROM base3_keyharbor_grant ORDER BY credential_id'));
+		$id = str_repeat('c', 32);
+		$publicId = str_repeat('d', 20);
+		$db->nonQuery("INSERT INTO base3_keyharbor_key (id,public_id,owner_user_id,label,secret_hash,created_at,subject_type,subject_id,revoked_at)
+			VALUES ('$id','$publicId','Alice','Fixture',REPEAT('a',64),1,'user','Alice',1)");
+		$db->nonQuery("INSERT INTO base3_keyharbor_grant (credential_id,service_id,created_at) VALUES ('$id','example',1)");
+		self::assertFalse($repository->deleteRevokedForOwner($id, 'alice'));
+		self::assertSame(1, (int)$db->scalarQuery("SELECT COUNT(*) FROM base3_keyharbor_grant WHERE credential_id='$id'"));
+		$db->nonQuery("CREATE TRIGGER fail_revoked_delete BEFORE DELETE ON base3_keyharbor_key FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='test rollback'");
+		try {
+			$repository->deleteRevokedForOwner($id, 'Alice');
+			self::fail('Failed scoped credential deletion must roll back.');
+		} catch (\RuntimeException|\mysqli_sql_exception) {
+			self::assertSame(1, (int)$db->scalarQuery("SELECT COUNT(*) FROM base3_keyharbor_grant WHERE credential_id='$id'"));
+			self::assertNotNull($repository->getByOwner($id, 'Alice'));
+		}
+		$db->nonQuery('DROP TRIGGER fail_revoked_delete');
+		self::assertTrue($repository->deleteRevokedForOwner($id, 'Alice'));
+		self::assertFalse($repository->deleteRevokedForOwner($id, 'Alice'));
+		self::assertSame(0, (int)$db->scalarQuery("SELECT COUNT(*) FROM base3_keyharbor_grant WHERE credential_id='$id'"));
 		$db->disconnect();
 	}
 }

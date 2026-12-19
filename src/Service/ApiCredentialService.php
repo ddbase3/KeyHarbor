@@ -19,6 +19,7 @@ namespace Base3\KeyHarbor\Service;
 
 use Base3\CoreFoundation\Configuration\Api\IConfiguration;
 use Base3\CoreFoundation\State\Api\IStateStore;
+use Base3\CoreFoundation\Usermanager\Api\IUsermanager;
 use Base3\CredentialFoundation\Api\IApiCredentialService;
 use Base3\CredentialFoundation\Api\ICredentialOperationAccess;
 use Base3\CredentialFoundation\Dto\CredentialAuthenticationResult;
@@ -52,7 +53,8 @@ final class ApiCredentialService implements IApiCredentialService, ICredentialOp
 		private readonly CredentialSecretCipher $secretCipher,
 		private readonly HmacRequestSigner $hmacRequestSigner,
 		private readonly IStateStore $stateStore,
-		private readonly IConfiguration $configuration
+		private readonly IConfiguration $configuration,
+		private readonly IUsermanager $users
 	) {}
 
 	// Implementation of IApiCredentialService
@@ -222,6 +224,13 @@ final class ApiCredentialService implements IApiCredentialService, ICredentialOp
 				$serviceId
 			);
 		}
+		if (!$this->activeOwner($this->currentCredential)) {
+			$this->reset();
+			return CredentialAuthenticationResult::failure(
+				CredentialAuthenticationResult::FAILURE_INVALID_CREDENTIAL,
+				$serviceId
+			);
+		}
 		if (!$this->currentCredential->hasService($serviceId)) {
 			return CredentialAuthenticationResult::failure(
 				CredentialAuthenticationResult::FAILURE_SERVICE_NOT_GRANTED,
@@ -274,7 +283,23 @@ final class ApiCredentialService implements IApiCredentialService, ICredentialOp
 			);
 		}
 
+		if (!$this->activeOwner($credential)) {
+			return CredentialIdentityResult::failure(CredentialIdentityResult::FAILURE_INVALID_CREDENTIAL);
+		}
+
 		return $credential;
+	}
+
+	/** A personal credential requires the existing native account; services are separate principals. */
+	private function activeOwner(ApiCredential $credential): bool {
+		if ($credential->isServiceCredential()) return true;
+		$id = $credential->getOwnerUserId();
+		try {
+			$user = $this->users->getUserById($id);
+			return $user !== null && (string)$user->id === (string)$id;
+		} catch (\Throwable) {
+			return false;
+		}
 	}
 
 	private function setAuthenticatedCredential(ApiCredential $credential): CredentialIdentityResult {

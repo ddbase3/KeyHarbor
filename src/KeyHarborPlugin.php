@@ -91,7 +91,8 @@ final class KeyHarborPlugin implements IPlugin {
 					$c->get(CredentialSecretCipher::class),
 					$c->get(HmacRequestSigner::class),
 					$c->get(IStateStore::class),
-					$c->get(IConfiguration::class)
+					$c->get(IConfiguration::class),
+					$c->get(IUsermanager::class)
 				),
 				IContainer::SHARED | IContainer::NOOVERWRITE
 			)

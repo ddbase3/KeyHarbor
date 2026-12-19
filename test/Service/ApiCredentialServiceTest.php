@@ -21,6 +21,8 @@ use Base3\CoreFoundation\Api\IClassMap;
 use Base3\CoreFoundation\Configuration\Api\IConfiguration;
 use Base3\CoreFoundation\ConfigValue\Api\IConfigValueResolver;
 use Base3\CoreFoundation\State\Api\IStateStore;
+use Base3\CoreFoundation\Usermanager\Api\IUsermanager;
+use Base3\CoreFoundation\Usermanager\User;
 use Base3\CredentialFoundation\Api\ICredentialServiceProvider;
 use Base3\CredentialFoundation\Dto\CredentialAuthenticationResult;
 use Base3\CredentialFoundation\Dto\CredentialIdentityResult;
@@ -36,6 +38,23 @@ use Base3\KeyHarbor\Service\CredentialServiceCatalog;
 use PHPUnit\Framework\TestCase;
 
 final class ApiCredentialServiceTest extends TestCase {
+
+	public function testRetiredNativeOwnerCannotUsePersonalCredential(): void {
+		$active = true;
+		$users = $this->createStub(IUsermanager::class);
+		$users->method('getUserById')->willReturnCallback(
+			static function ($id) use (&$active): ?User {
+				return $active ? User::fromArray(['id' => $id]) : null;
+			}
+		);
+		[$service, $token] = $this->serviceWithCredential(users: $users);
+		self::assertTrue($service->identifyBearer($token)->isAuthenticated());
+		$active = false;
+		self::assertFalse($service->authorizeService('example:read')->isAuthenticated());
+		self::assertFalse($service->identifyBearer($token)->isAuthenticated());
+		[$technical, $technicalToken] = $this->serviceWithCredential(technical: true, users: $users);
+		self::assertTrue($technical->identifyBearer($technicalToken)->isAuthenticated());
+	}
 
 	public function testAuthenticatesValidBearerCredential(): void {
 		[$service, $token, $credential] = $this->serviceWithCredential();
@@ -435,7 +454,8 @@ final class ApiCredentialServiceTest extends TestCase {
 		bool $hmacEnabled = false,
 		bool $technical = false,
 		?int $clockSkewSeconds = null,
-		bool $wrongDecryptionKey = false
+		bool $wrongDecryptionKey = false,
+		?IUsermanager $users = null
 	): array {
 		$tokenService = new CredentialTokenService();
 		$generated = $tokenService->generate();
@@ -480,6 +500,10 @@ final class ApiCredentialServiceTest extends TestCase {
 			$keyConfiguration->method('getValue')->willReturn(base64_encode(str_repeat('z', 32)));
 			$cipher = new CredentialSecretCipher($keyConfiguration, new AuthenticationTestConfigValueResolver());
 		}
+		if ($users === null) {
+			$users = $this->createStub(IUsermanager::class);
+			$users->method('getUserById')->willReturnCallback(static fn($id) => User::fromArray(['id' => $id]));
+		}
 		return [
 			new ApiCredentialService(
 				$repository,
@@ -488,7 +512,8 @@ final class ApiCredentialServiceTest extends TestCase {
 				$cipher,
 				$signer,
 				new AuthenticationTestStateStore(),
-				$serviceConfiguration
+				$serviceConfiguration,
+				$users
 			),
 			$generated->getToken(),
 			$credential,

@@ -97,11 +97,11 @@ final class DatabaseCredentialRepositoryTest extends TestCase {
 	}
 
 
-	public function testDeletesGrantsBeforeRevokedCredentialWithoutAffectedRowsOrTransactions(): void {
+	public function testDeletesGrantsAndRevokedCredentialInOneTransaction(): void {
 		$database = new RepositoryTestDatabase();
-		$database->affectedRowsResult = 0;
+		$database->affectedRowsResult = 1;
 		$database->singleResponses[] = $this->row(true);
-		$database->singleResponses[] = null;
+		$database->singleResponses[] = ['id' => str_repeat('a', 32)];
 		$database->multiResponses[] = [
 			['credential_id' => str_repeat('a', 32), 'service_id' => 'example:read']
 		];
@@ -111,9 +111,9 @@ final class DatabaseCredentialRepositoryTest extends TestCase {
 		self::assertStringContainsString('DELETE FROM base3_keyharbor_grant', $database->queries[0]);
 		self::assertStringContainsString('DELETE FROM base3_keyharbor_key', $database->queries[1]);
 		self::assertStringContainsString('revoked_at IS NOT NULL', $database->queries[1]);
-		self::assertSame(0, $database->affectedRowsCount);
-		self::assertSame(0, $database->beginCount);
-		self::assertSame(0, $database->commitCount);
+		self::assertSame(1, $database->affectedRowsCount);
+		self::assertSame(1, $database->beginCount);
+		self::assertSame(1, $database->commitCount);
 		self::assertSame(0, $database->rollbackCount);
 	}
 
@@ -132,7 +132,7 @@ final class DatabaseCredentialRepositoryTest extends TestCase {
 	public function testOwnerDeletionIncludesOwnerInCredentialDeleteCondition(): void {
 		$database = new RepositoryTestDatabase();
 		$database->singleResponses[] = $this->row(true);
-		$database->singleResponses[] = null;
+		$database->singleResponses[] = ['id' => str_repeat('a', 32)];
 		$database->multiResponses[] = [
 			['credential_id' => str_repeat('a', 32), 'service_id' => 'example:read']
 		];

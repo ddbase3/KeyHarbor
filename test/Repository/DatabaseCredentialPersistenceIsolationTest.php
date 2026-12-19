@@ -100,16 +100,23 @@ final class DatabaseCredentialPersistenceIsolationTest extends TestCase {
 		self::assertCount(2, $database->multiQueries);
 	}
 
-	public function testDeletingRevokedCredentialIsNotReportedSuccessfulWhileItStillExists(): void {
+	public function testDeletingRevokedCredentialRollsBackWhenCredentialDeleteFails(): void {
 		$id = str_repeat('a', 32);
 		$database = new RepositoryTestDatabase();
 		$row = $this->row($id, str_repeat('b', 20));
 		$row['revoked_at'] = 1500;
-		$database->singleResponses = [$row, $row];
+		$database->singleResponses = [$row, ['id' => $id]];
+		$database->affectedRowsResult = 0;
 		$grant = ['credential_id' => $id, 'service_id' => 'example:read', 'operations_json' => null, 'constraints_json' => null];
 		$database->multiResponses = [[$grant], [$grant]];
 
-		self::assertFalse((new DatabaseCredentialRepository($database))->deleteRevoked($id));
+		try {
+			(new DatabaseCredentialRepository($database))->deleteRevoked($id);
+			self::fail('Failed deletion must not be reported as successful.');
+		} catch (\RuntimeException) {
+			self::assertSame(1, $database->rollbackCount);
+			self::assertSame(0, $database->commitCount);
+		}
 		self::assertCount(2, $database->queries);
 		self::assertStringContainsString('DELETE FROM base3_keyharbor_grant', $database->queries[0]);
 		self::assertStringContainsString('AND revoked_at IS NOT NULL', $database->queries[1]);
