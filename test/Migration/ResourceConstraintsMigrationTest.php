@@ -8,10 +8,10 @@
  * Authorization and credential subjects follow existing shared contracts.
  *
  * Developed by Daniel Dahme
- * Licensed under GPL-3.0
+ * Licensed under GPL-3.0-or-later
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/keyharbor
  * https://github.com/ddbase3/KeyHarbor
  **********************************************************************/
 
@@ -37,7 +37,10 @@ final class ResourceConstraintsMigrationTest extends TestCase {
 		$migration->up();
 
 		self::assertTrue($database->connected());
-		self::assertSame(['ALTER TABLE base3_keyharbor_grant ADD COLUMN constraints_json TEXT NULL'], $database->queries);
+		self::assertSame(
+			['ALTER TABLE base3_keyharbor_grant ADD COLUMN constraints_json TEXT NULL'],
+			$database->queries
+		);
 	}
 
 	public function testProviderActivatesOnlyForDatabaseRepository(): void {
@@ -52,11 +55,14 @@ final class ResourceConstraintsMigrationTest extends TestCase {
 	public function testProviderOwnsThreeOrderedMigrationSteps(): void {
 		$provider = new KeyHarborMigrationProvider(new ManagementTestRepository());
 
-		self::assertSame([
-			Migration001CreateCredentialTables::class,
-			Migration002CredentialSubjects::class,
-			Migration003ResourceConstraints::class
-		], $provider->getMigrations());
+		self::assertSame(
+			[
+				Migration001CreateCredentialTables::class,
+				Migration002CredentialSubjects::class,
+				Migration003ResourceConstraints::class
+			],
+			$provider->getMigrations()
+		);
 	}
 }
 

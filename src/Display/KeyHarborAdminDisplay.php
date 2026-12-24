@@ -8,10 +8,10 @@
  * Authorization and credential subjects follow existing shared contracts.
  *
  * Developed by Daniel Dahme
- * Licensed under GPL-3.0
+ * Licensed under GPL-3.0-or-later
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/keyharbor
  * https://github.com/ddbase3/KeyHarbor
  **********************************************************************/
 
@@ -53,7 +53,9 @@ class KeyHarborAdminDisplay implements IDisplay {
 		return 'keyharboradmindisplay';
 	}
 
-	/** Scope the dedicated technical-credentials view without duplicating its administration. */
+	/**
+	 * Scope the dedicated technical-credentials view without duplicating its administration.
+	 */
 	protected function isServiceOnly(): bool {
 		return false;
 	}
@@ -63,10 +65,12 @@ class KeyHarborAdminDisplay implements IDisplay {
 	}
 
 	public function getOutput(string $out = 'html', bool $final = false): string {
-		if (!$this->settingsAuthorization->decide(new AuthorizationRequest(
-			$this->settingsAuthorization->getDefaultAuthority(),
-			Permission::for('feature', $this->settingsTabFeatureName())
-		))->isAllowed()) {
+		if (!$this->settingsAuthorization->decide(
+			new AuthorizationRequest(
+				$this->settingsAuthorization->getDefaultAuthority(),
+				Permission::for('feature', $this->settingsTabFeatureName())
+			)
+		)->isAllowed()) {
 			http_response_code(403);
 			return '';
 		}
@@ -123,20 +127,34 @@ class KeyHarborAdminDisplay implements IDisplay {
 		$this->view->assign('serviceOnly', $this->isServiceOnly());
 		$this->view->assign(
 			'service',
-			$this->linkTargetService->getLink([
-				'name' => static::getName(),
-				'out' => 'json'
-			])
+			$this->linkTargetService->getLink(
+				[
+					'name' => static::getName(),
+					'out' => 'json'
+				]
+			)
 		);
 		$this->view->assign(
 			'cssUrl',
 			$this->assetResolver->resolve('plugin/KeyHarbor/assets/keyharbor/keyharbor.css')
 		);
 
-		$this->view->assign('gridCssUrl', $this->assetResolver->resolve('plugin/ClientStack/assets/modulargrid/styles/modulargrid.css'));
-		$this->view->assign('gridJsUrl', $this->assetResolver->resolve('plugin/ClientStack/assets/modulargrid/index.js'));
-		$this->view->assign('dialogCssUrl', $this->assetResolver->resolve('plugin/ClientStack/assets/modulardialog/styles/modulardialog.css'));
-		$this->view->assign('dialogJsUrl', $this->assetResolver->resolve('plugin/ClientStack/assets/modulardialog/index.js'));
+		$this->view->assign(
+			'gridCssUrl',
+			$this->assetResolver->resolve('plugin/ClientStack/assets/modulargrid/styles/modulargrid.css')
+		);
+		$this->view->assign(
+			'gridJsUrl',
+			$this->assetResolver->resolve('plugin/ClientStack/assets/modulargrid/index.js')
+		);
+		$this->view->assign(
+			'dialogCssUrl',
+			$this->assetResolver->resolve('plugin/ClientStack/assets/modulardialog/styles/modulardialog.css')
+		);
+		$this->view->assign(
+			'dialogJsUrl',
+			$this->assetResolver->resolve('plugin/ClientStack/assets/modulardialog/index.js')
+		);
 
 		return $this->view->loadTemplate();
 	}
@@ -159,9 +177,13 @@ class KeyHarborAdminDisplay implements IDisplay {
 				'error' => $exception->getMessage()
 			];
 		} catch (Throwable $throwable) {
-			$this->logFailure('KeyHarbor admin request failed.', $throwable, [
-				'error_id' => $errorId
-			]);
+			$this->logFailure(
+				'KeyHarbor admin request failed.',
+				$throwable,
+				[
+					'error_id' => $errorId
+				]
+			);
 			$response = [
 				'ok' => false,
 				'error_code' => 'internal_error',
@@ -191,16 +213,19 @@ class KeyHarborAdminDisplay implements IDisplay {
 		if ($mode === 'list') {
 			$now = time();
 			$total = null;
-			$credentials = $this->managementService->listAllForAdmin([
-				'page' => $this->readPageNumber($payload, 'page', 1),
-				'pageSize' => $this->readPageNumber($payload, 'pageSize', 50),
-				'search' => $this->readString($payload, 'search'),
-				'status' => $this->readString($payload, 'status'),
-				'sort' => $this->readString($payload, 'sort', 'created_at') ?: 'created_at',
-				'direction' => $this->readString($payload, 'direction', 'desc') ?: 'desc',
-				'serviceOnly' => $this->isServiceOnly(),
-				'now' => $now
-			], $total);
+			$credentials = $this->managementService->listAllForAdmin(
+				[
+					'page' => $this->readPageNumber($payload, 'page', 1),
+					'pageSize' => $this->readPageNumber($payload, 'pageSize', 50),
+					'search' => $this->readString($payload, 'search'),
+					'status' => $this->readString($payload, 'status'),
+					'sort' => $this->readString($payload, 'sort', 'created_at') ?: 'created_at',
+					'direction' => $this->readString($payload, 'direction', 'desc') ?: 'desc',
+					'serviceOnly' => $this->isServiceOnly(),
+					'now' => $now
+				],
+				$total
+			);
 			return [
 				'ok' => true,
 				'services' => array_map(
@@ -209,7 +234,10 @@ class KeyHarborAdminDisplay implements IDisplay {
 				),
 				'total' => $total,
 				'credentials' => array_map(
-					fn(ApiCredential $credential): array => $this->credentialToArray($credential, $now),
+					fn(ApiCredential $credential): array => $this->credentialToArray(
+						$credential,
+						$now
+					),
 					$credentials
 				)
 			];
@@ -246,9 +274,12 @@ class KeyHarborAdminDisplay implements IDisplay {
 		}
 
 		if ($mode === 'rotate_service') {
-			return $this->issuedResponse('rotated', $this->managementService->rotateServiceAsAdmin(
-				$this->readString($payload, 'credential_id')
-			));
+			return $this->issuedResponse(
+				'rotated',
+				$this->managementService->rotateServiceAsAdmin(
+					$this->readString($payload, 'credential_id')
+				)
+			);
 		}
 
 		if ($mode === 'revoke') {
@@ -275,7 +306,9 @@ class KeyHarborAdminDisplay implements IDisplay {
 		throw new InvalidArgumentException('Unsupported KeyHarbor admin mode: ' . $mode);
 	}
 
-	/** @return array<string,mixed> One-time token response, never persisted in the browser. */
+	/**
+	 * @return array<string,mixed> One-time token response, never persisted in the browser.
+	 */
 	private function issuedResponse(string $action, IssuedCredential $issued): array {
 		return [
 			'ok' => true,
@@ -329,7 +362,9 @@ class KeyHarborAdminDisplay implements IDisplay {
 		return is_scalar($value) ? trim((string)$value) : $default;
 	}
 
-	/** @param array<string,mixed> $payload */
+	/**
+	 * @param array<string,mixed> $payload
+	 */
 	private function readPageNumber(array $payload, string $key, int $default): int {
 		$value = $payload[$key] ?? $default;
 		if (!is_int($value) || $value < 1) {
@@ -338,7 +373,9 @@ class KeyHarborAdminDisplay implements IDisplay {
 		return $value;
 	}
 
-	/** @param array<string,mixed> $payload */
+	/**
+	 * @param array<string,mixed> $payload
+	 */
 	private function readNullableTimestamp(array $payload, string $key): ?int {
 		$value = $payload[$key] ?? null;
 		if ($value === null || $value === '') {
@@ -354,7 +391,9 @@ class KeyHarborAdminDisplay implements IDisplay {
 	 * @param array<string,mixed> $payload
 	 * @return array<string,array<int,string>>
 	 */
-	/** @return array<string,array<string,array<string,mixed>>> */
+	/**
+	 * @return array<string,array<string,array<string,mixed>>>
+	 */
 	private function readResourceConstraints(array $payload): array {
 		$raw = $payload['resource_constraints'] ?? [];
 		if (!is_array($raw) || ($raw !== [] && array_is_list($raw))) {
@@ -406,9 +445,12 @@ class KeyHarborAdminDisplay implements IDisplay {
 		}
 		$parts[] = $this->formatThrowable($throwable);
 
-		$this->logger->error(implode(' ', $parts), [
-			'scope' => 'keyharbor'
-		]);
+		$this->logger->error(
+			implode(' ', $parts),
+			[
+				'scope' => 'keyharbor'
+			]
+		);
 	}
 
 	private function formatThrowable(Throwable $throwable): string {

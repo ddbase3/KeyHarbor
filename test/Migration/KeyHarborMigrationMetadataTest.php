@@ -8,10 +8,10 @@
  * Authorization and credential subjects follow existing shared contracts.
  *
  * Developed by Daniel Dahme
- * Licensed under GPL-3.0
+ * Licensed under GPL-3.0-or-later
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/keyharbor
  * https://github.com/ddbase3/KeyHarbor
  **********************************************************************/
 
@@ -29,7 +29,10 @@ final class KeyHarborMigrationMetadataTest extends TestCase {
 		$migration = new Migration001CreateCredentialTables(new MigrationTestDatabase());
 
 		self::assertInstanceOf(IDatabaseMigration::class, $migration);
-		self::assertSame('keyharbormigration001createcredentialtables', Migration001CreateCredentialTables::getName());
+		self::assertSame(
+			'keyharbormigration001createcredentialtables',
+			Migration001CreateCredentialTables::getName()
+		);
 		self::assertSame('001', $migration->getVersion());
 		self::assertSame('Create KeyHarbor credential and service grant tables', $migration->getDescription());
 	}
@@ -40,7 +43,10 @@ final class KeyHarborMigrationMetadataTest extends TestCase {
 		self::assertInstanceOf(IDatabaseMigration::class, $migration);
 		self::assertSame('keyharbormigration002credentialsubjects', Migration002CredentialSubjects::getName());
 		self::assertSame('002', $migration->getVersion());
-		self::assertSame('Add credential subjects and restricted service operations', $migration->getDescription());
+		self::assertSame(
+			'Add credential subjects and restricted service operations',
+			$migration->getDescription()
+		);
 	}
 
 	public function testMigrationVersionsAreUniqueAndSortedWithResourceConstraintsLast(): void {

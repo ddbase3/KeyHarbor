@@ -8,10 +8,10 @@
  * Authorization and credential subjects follow existing shared contracts.
  *
  * Developed by Daniel Dahme
- * Licensed under GPL-3.0
+ * Licensed under GPL-3.0-or-later
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/keyharbor
  * https://github.com/ddbase3/KeyHarbor
  **********************************************************************/
 
@@ -58,8 +58,10 @@ final class DatabaseCredentialRepository implements ICredentialRepository {
 		$where = "subject_type='user' AND BINARY owner_user_id=" . $this->quote($id);
 		$this->database->beginTransaction();
 		try {
-			$this->database->nonQuery('DELETE FROM ' . self::TABLE_GRANT
-				. ' WHERE credential_id IN (SELECT id FROM ' . self::TABLE_KEY . ' WHERE ' . $where . ')');
+			$this->database->nonQuery(
+				'DELETE FROM ' . self::TABLE_GRANT
+				. ' WHERE credential_id IN (SELECT id FROM ' . self::TABLE_KEY . ' WHERE ' . $where . ')'
+			);
 			if ($this->database->isError()) throw new \RuntimeException('Credential grant erasure failed.');
 			$this->database->nonQuery('DELETE FROM ' . self::TABLE_KEY . ' WHERE ' . $where);
 			if ($this->database->isError()) throw new \RuntimeException('Personal credential erasure failed.');
@@ -130,10 +132,27 @@ final class DatabaseCredentialRepository implements ICredentialRepository {
 				];
 				continue;
 			}
-			$metadata = array_intersect_key($row, array_flip([
-				'id', 'public_id', 'owner_userid', 'owner_name', 'notification_address', 'notification_language',
-				'label', 'hmac_enabled', 'created_at', 'expires_at', 'revoked_at', 'warning_notified_at', 'expiry_notified_at', 'subject_type'
-			]));
+			$metadata = array_intersect_key(
+				$row,
+				array_flip(
+					[
+						'id',
+						'public_id',
+						'owner_userid',
+						'owner_name',
+						'notification_address',
+						'notification_language',
+						'label',
+						'hmac_enabled',
+						'created_at',
+						'expires_at',
+						'revoked_at',
+						'warning_notified_at',
+						'expiry_notified_at',
+						'subject_type'
+					]
+				)
+			);
 			$records[] = ['kind' => 'personal_credential'] + $metadata + ['grants' => $grants[$id] ?? []];
 		}
 		return $records;
@@ -153,9 +172,11 @@ final class DatabaseCredentialRepository implements ICredentialRepository {
 			throw new \InvalidArgumentException('Invalid credential owner identity.');
 		}
 		$this->database->connect();
-		$this->database->nonQuery('UPDATE ' . self::TABLE_KEY
+		$this->database->nonQuery(
+			'UPDATE ' . self::TABLE_KEY
 			. ' SET owner_userid=' . $this->quote($login) . ', owner_name=' . $this->quote($name)
-			. ' WHERE BINARY owner_user_id=' . $this->quote($ownerUserId));
+			. ' WHERE BINARY owner_user_id=' . $this->quote($ownerUserId)
+		);
 		if ($this->database->isError()) {
 			throw new \RuntimeException('Credential identity rectification failed.');
 		}
@@ -190,7 +211,10 @@ final class DatabaseCredentialRepository implements ICredentialRepository {
 
 	private function listCredentials(?array $query, ?int &$total, ?string $ownerUserId): array {
 		$this->database->connect();
-		$conditions = $ownerUserId === null ? [] : ["subject_type='user'", 'BINARY owner_user_id=' . $this->quote($ownerUserId)];
+		$conditions = $ownerUserId === null ? [] : [
+			"subject_type='user'",
+			'BINARY owner_user_id=' . $this->quote($ownerUserId)
+		];
 		$where = $conditions === [] ? '' : ' WHERE ' . implode(' AND ', $conditions);
 		$order = 'created_at DESC, id ASC';
 		$limit = '';
@@ -199,7 +223,10 @@ final class DatabaseCredentialRepository implements ICredentialRepository {
 			$pageSize = $query['pageSize'] ?? null;
 			$now = $query['now'] ?? null;
 			if (!is_int($page) || !is_int($pageSize) || !is_int($now) ||
-				$page < 1 || $pageSize < 1 || $pageSize > 100 || $page > intdiv(PHP_INT_MAX, $pageSize) || $now < 1) {
+				$page < 1 || $pageSize < 1 || $pageSize > 100 || $page > intdiv(
+					PHP_INT_MAX,
+					$pageSize
+				) || $now < 1) {
 				throw new \InvalidArgumentException('Invalid credential page or timestamp.');
 			}
 			if (!is_bool($query['serviceOnly'] ?? null) || !is_string($query['search'] ?? null) ||
@@ -222,13 +249,27 @@ final class DatabaseCredentialRepository implements ICredentialRepository {
 					' OR EXISTS (SELECT 1 FROM ' . self::TABLE_GRANT . ' g WHERE g.credential_id=' . self::TABLE_KEY . '.id AND LOCATE(' . $needle . ', LOWER(g.service_id)) > 0))';
 			}
 			$sortFields = [
-				'created_at' => 'created_at', 'label' => 'label', 'public_id' => 'public_id',
-				'subject_id' => 'subject_id', 'owner_name' => 'owner_name', 'owner_login' => 'owner_userid',
-				'owner_user_id' => 'owner_user_id', 'notification_address' => 'notification_address',
-				'status' => $status, 'expires_at' => 'expires_at', 'auth_mode' => 'hmac_enabled',
+				'created_at' => 'created_at',
+				'label' => 'label',
+				'public_id' => 'public_id',
+				'subject_id' => 'subject_id',
+				'owner_name' => 'owner_name',
+				'owner_login' => 'owner_userid',
+				'owner_user_id' => 'owner_user_id',
+				'notification_address' => 'notification_address',
+				'status' => $status,
+				'expires_at' => 'expires_at',
+				'auth_mode' => 'hmac_enabled',
 				'service_ids' => '(SELECT MIN(g.service_id) FROM ' . self::TABLE_GRANT . ' g WHERE g.credential_id=' . self::TABLE_KEY . '.id)'
 			];
-			if (!isset($sortFields[$query['sort']]) || !in_array($query['direction'], ['asc', 'desc'], true)) {
+			if (!isset($sortFields[$query['sort']]) || !in_array(
+				$query['direction'],
+				[
+					'asc',
+					'desc'
+				],
+				true
+			)) {
 				throw new \InvalidArgumentException('Invalid credential sort order.');
 			}
 			$where = $conditions === [] ? '' : ' WHERE ' . implode(' AND ', $conditions);
@@ -449,27 +490,30 @@ final class DatabaseCredentialRepository implements ICredentialRepository {
 	}
 
 	private function credentialValues(ApiCredential $credential): string {
-		return implode(', ', [
-			$this->quote($credential->getId()),
-			$this->quote($credential->getPublicId()),
-			$this->quote($credential->getOwnerUserId()),
-			$this->quote($credential->getOwnerLogin()),
-			$this->quote($credential->getOwnerName()),
-			$this->quote($credential->getNotificationAddress()),
-			$this->quote($credential->getNotificationLanguage()),
-			$this->quote($credential->getLabel()),
-			$this->quote($credential->getSecretHash()),
-			$credential->isHmacEnabled() ? '1' : '0',
-			$this->quoteNullable($credential->getSecretCiphertext()),
-			$this->quoteNullable($credential->getSecretCipherNonce()),
-			(string)$credential->getCreatedAt(),
-			$this->intNullable($credential->getExpiresAt()),
-			$this->intNullable($credential->getRevokedAt()),
-			$this->intNullable($credential->getWarningNotifiedAt()),
-			$this->intNullable($credential->getExpiryNotifiedAt()),
-			$this->quote($credential->getSubject()->getType()),
-			$this->quote($credential->getSubject()->getId())
-		]);
+		return implode(
+			', ',
+			[
+				$this->quote($credential->getId()),
+				$this->quote($credential->getPublicId()),
+				$this->quote($credential->getOwnerUserId()),
+				$this->quote($credential->getOwnerLogin()),
+				$this->quote($credential->getOwnerName()),
+				$this->quote($credential->getNotificationAddress()),
+				$this->quote($credential->getNotificationLanguage()),
+				$this->quote($credential->getLabel()),
+				$this->quote($credential->getSecretHash()),
+				$credential->isHmacEnabled() ? '1' : '0',
+				$this->quoteNullable($credential->getSecretCiphertext()),
+				$this->quoteNullable($credential->getSecretCipherNonce()),
+				(string)$credential->getCreatedAt(),
+				$this->intNullable($credential->getExpiresAt()),
+				$this->intNullable($credential->getRevokedAt()),
+				$this->intNullable($credential->getWarningNotifiedAt()),
+				$this->intNullable($credential->getExpiryNotifiedAt()),
+				$this->quote($credential->getSubject()->getType()),
+				$this->quote($credential->getSubject()->getId())
+			]
+		);
 	}
 
 	private function insertGrants(ApiCredential $credential): void {
@@ -483,7 +527,7 @@ final class DatabaseCredentialRepository implements ICredentialRepository {
 				? $this->quote((string)json_encode($operations[$serviceId], JSON_THROW_ON_ERROR))
 				: 'NULL';
 			$this->database->nonQuery(
-			'INSERT INTO ' . self::TABLE_GRANT . ' (credential_id, service_id, created_at, operations_json, constraints_json) VALUES (' .
+				'INSERT INTO ' . self::TABLE_GRANT . ' (credential_id, service_id, created_at, operations_json, constraints_json) VALUES (' .
 				$this->quote($credential->getId()) . ', ' .
 				$this->quote($serviceId) . ', ' .
 				$credential->getCreatedAt() . ', ' . $json . ', ' . $constraintsJson . ')'
@@ -513,14 +557,24 @@ final class DatabaseCredentialRepository implements ICredentialRepository {
 			$serviceId = (string)$row['service_id'];
 			$grants[$credentialId]['service_ids'][] = $serviceId;
 			if (isset($row['operations_json']) && $row['operations_json'] !== null) {
-				$operations = json_decode((string)$row['operations_json'], true, 512, JSON_THROW_ON_ERROR);
+				$operations = json_decode(
+					(string)$row['operations_json'],
+					true,
+					512,
+					JSON_THROW_ON_ERROR
+				);
 				if (!is_array($operations) || !array_is_list($operations)) {
 					throw new \UnexpectedValueException('Stored operation grants must be JSON lists.');
 				}
 				$grants[$credentialId]['operation_grants'][$serviceId] = $operations;
 			}
 			if (isset($row['constraints_json']) && $row['constraints_json'] !== null) {
-				$constraints = json_decode((string)$row['constraints_json'], true, 512, JSON_THROW_ON_ERROR);
+				$constraints = json_decode(
+					(string)$row['constraints_json'],
+					true,
+					512,
+					JSON_THROW_ON_ERROR
+				);
 				if (!is_array($constraints) || array_is_list($constraints)) {
 					throw new \UnexpectedValueException('Stored resource constraints must be keyed objects.');
 				}

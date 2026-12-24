@@ -8,10 +8,10 @@
  * Authorization and credential subjects follow existing shared contracts.
  *
  * Developed by Daniel Dahme
- * Licensed under GPL-3.0
+ * Licensed under GPL-3.0-or-later
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/keyharbor
  * https://github.com/ddbase3/KeyHarbor
  **********************************************************************/
 
@@ -55,7 +55,10 @@ final class EncryptionProfileStoredKeySafetyTest extends TestCase {
 				$service->getReadKey('xchacha20poly1305-v1', 'key-2026');
 				self::fail('Unresolved encryption key material must not be returned.');
 			} catch (RuntimeException $exception) {
-				self::assertSame('Encryption key source did not resolve to a secret.', $exception->getMessage());
+				self::assertSame(
+					'Encryption key source did not resolve to a secret.',
+					$exception->getMessage()
+				);
 			}
 		}
 	}
@@ -70,10 +73,14 @@ final class EncryptionProfileStoredKeySafetyTest extends TestCase {
 	}
 
 	public function testAdminProfileListNeverIncludesEncryptedSecretMaterial(): void {
-		$settings = $this->settingsWithProfile([
-			'mode' => 'fixed', 'ciphertext' => 'stored-ciphertext', 'nonce' => 'stored-nonce',
-			'secret' => 'should-not-appear'
-		]);
+		$settings = $this->settingsWithProfile(
+			[
+				'mode' => 'fixed',
+				'ciphertext' => 'stored-ciphertext',
+				'nonce' => 'stored-nonce',
+				'secret' => 'should-not-appear'
+			]
+		);
 		$profiles = $this->service($settings)->listProfilesForAdmin()['profiles'];
 
 		self::assertCount(1, $profiles);
@@ -87,35 +94,76 @@ final class EncryptionProfileStoredKeySafetyTest extends TestCase {
 	public function testNewConfigurationSourceFieldsAreTrimmedAndRetainedAsMetadata(): void {
 		$settings = new EncryptionTestSettingsStore();
 		$service = $this->service($settings);
-		$service->saveProfileForAdmin([
-			'id' => 'profile-a', 'label' => 'Config profile', 'method' => 'xchacha20poly1305-v1',
-			'key_id' => 'key-2026',
-			'keys' => [['id' => 'key-2026', 'mode' => 'configuration', 'group' => ' settings ', 'key' => ' secret ']]
-		]);
+		$service->saveProfileForAdmin(
+			[
+				'id' => 'profile-a',
+				'label' => 'Config profile',
+				'method' => 'xchacha20poly1305-v1',
+				'key_id' => 'key-2026',
+				'keys' => [
+					[
+						'id' => 'key-2026',
+						'mode' => 'configuration',
+						'group' => ' settings ',
+						'key' => ' secret '
+					]
+				]
+			]
+		);
 
-		self::assertSame([
-			'mode' => 'configuration', 'group' => 'settings', 'key' => 'secret'
-		], $settings->get('keyharbor_encryption_profiles', 'profile-a')['keys']['key-2026']);
-		self::assertSame([[
-			'id' => 'key-2026', 'mode' => 'configuration', 'group' => 'settings', 'key' => 'secret'
-		]], $service->listProfilesForAdmin()['profiles'][0]['keys']);
+		self::assertSame(
+			[
+				'mode' => 'configuration',
+				'group' => 'settings',
+				'key' => 'secret'
+			],
+			$settings->get('keyharbor_encryption_profiles', 'profile-a')['keys']['key-2026']
+		);
+		self::assertSame(
+			[
+				[
+					'id' => 'key-2026',
+					'mode' => 'configuration',
+					'group' => 'settings',
+					'key' => 'secret'
+				]
+			],
+			$service->listProfilesForAdmin()['profiles'][0]['keys']
+		);
 		self::assertSame(str_repeat('s', 40), $service->getReadKey('xchacha20poly1305-v1', 'key-2026'));
 	}
 
 	public function testCorruptPersistedKeyMapCannotBeOverwrittenBySavingAProfile(): void {
 		$settings = new EncryptionTestSettingsStore();
-		$settings->set('keyharbor_encryption_profiles', 'profile-a', [
-			'label' => 'Existing', 'method' => 'xchacha20poly1305-v1',
-			'key_id' => 'key-2026', 'keys' => false
-		]);
+		$settings->set(
+			'keyharbor_encryption_profiles',
+			'profile-a',
+			[
+				'label' => 'Existing',
+				'method' => 'xchacha20poly1305-v1',
+				'key_id' => 'key-2026',
+				'keys' => false
+			]
+		);
 		$before = $settings->get('keyharbor_encryption_profiles', 'profile-a');
 		$service = $this->service($settings);
 
 		try {
-			$service->saveProfileForAdmin([
-				'id' => 'profile-a', 'label' => 'Replacement', 'method' => 'xchacha20poly1305-v1',
-				'key_id' => 'key-2026', 'keys' => [['id' => 'key-2026', 'mode' => 'env', 'name' => 'NEW_KEY']]
-			]);
+			$service->saveProfileForAdmin(
+				[
+					'id' => 'profile-a',
+					'label' => 'Replacement',
+					'method' => 'xchacha20poly1305-v1',
+					'key_id' => 'key-2026',
+					'keys' => [
+						[
+							'id' => 'key-2026',
+							'mode' => 'env',
+							'name' => 'NEW_KEY'
+						]
+					]
+				]
+			);
 			self::fail('A corrupted persisted key record must be rejected.');
 		} catch (RuntimeException $exception) {
 			self::assertSame('Invalid stored encryption keys.', $exception->getMessage());
@@ -131,7 +179,10 @@ final class EncryptionProfileStoredKeySafetyTest extends TestCase {
 			$service->getWriteKey('profile-a');
 			self::fail('An unresolvable key cannot be used for writes.');
 		} catch (RuntimeException $exception) {
-			self::assertSame('Encryption key source did not resolve to a secret.', $exception->getMessage());
+			self::assertSame(
+				'Encryption key source did not resolve to a secret.',
+				$exception->getMessage()
+			);
 		}
 		self::assertSame([], $settings->getGroup('keyharbor_encryption_targets'));
 	}
@@ -146,15 +197,31 @@ final class EncryptionProfileStoredKeySafetyTest extends TestCase {
 	}
 
 	public function testUnsupportedSourceFieldsAreRejectedBeforePersistence(): void {
-		foreach (['env' => ['name'], 'file' => ['path'], 'configuration' => ['group', 'key']] as $mode => $required) {
+		foreach ([
+			'env' => ['name'],
+			'file' => ['path'],
+			'configuration' => [
+				'group',
+				'key'
+			]
+		] as $mode => $required) {
 			foreach ($required as $field) {
 				$settings = new EncryptionTestSettingsStore();
 				$input = [
-					'id' => 'profile-a', 'label' => 'Key profile', 'method' => 'xchacha20poly1305-v1',
-					'key_id' => 'key-2026', 'keys' => [[
-						'id' => 'key-2026', 'mode' => $mode,
-						'name' => 'NAME', 'path' => '/key', 'group' => 'config', 'key' => 'name'
-					]]
+					'id' => 'profile-a',
+					'label' => 'Key profile',
+					'method' => 'xchacha20poly1305-v1',
+					'key_id' => 'key-2026',
+					'keys' => [
+						[
+							'id' => 'key-2026',
+							'mode' => $mode,
+							'name' => 'NAME',
+							'path' => '/key',
+							'group' => 'config',
+							'key' => 'name'
+						]
+					]
 				];
 				$input['keys'][0][$field] = [];
 				try {
@@ -170,14 +237,23 @@ final class EncryptionProfileStoredKeySafetyTest extends TestCase {
 
 	private function settingsWithProfile(array $definition): EncryptionTestSettingsStore {
 		$settings = new EncryptionTestSettingsStore();
-		$settings->set('keyharbor_encryption_profiles', 'profile-a', [
-			'label' => 'Test profile', 'method' => 'xchacha20poly1305-v1',
-			'key_id' => 'key-2026', 'keys' => ['key-2026' => $definition]
-		]);
+		$settings->set(
+			'keyharbor_encryption_profiles',
+			'profile-a',
+			[
+				'label' => 'Test profile',
+				'method' => 'xchacha20poly1305-v1',
+				'key_id' => 'key-2026',
+				'keys' => ['key-2026' => $definition]
+			]
+		);
 		return $settings;
 	}
 
-	private function service(EncryptionTestSettingsStore $settings, mixed $resolved = 'ssssssssssssssssssssssssssssssssssssssss'): EncryptionProfileService {
+	private function service(
+		EncryptionTestSettingsStore $settings,
+		mixed $resolved = 'ssssssssssssssssssssssssssssssssssssssss'
+	): EncryptionProfileService {
 		$config = $this->createStub(IConfiguration::class);
 		$config->method('getValue')->willReturn(base64_encode(str_repeat('m', 32)));
 		$resolver = $this->createStub(IConfigValueResolver::class);
@@ -185,9 +261,11 @@ final class EncryptionProfileStoredKeySafetyTest extends TestCase {
 		$cipher = new CredentialSecretCipher($config, $resolver);
 		$crypt = $this->createStub(ICrypt::class);
 		$crypt->method('getMethod')->willReturn('xchacha20poly1305-v1');
-		$classMap = new EncryptionTestClassMap([
-			ICrypt::class => [$crypt]
-		]);
+		$classMap = new EncryptionTestClassMap(
+			[
+				ICrypt::class => [$crypt]
+			]
+		);
 		$identity = $this->createStub(IUsermanager::class);
 		$user = new User();
 		$user->id = 42;
@@ -196,8 +274,12 @@ final class EncryptionProfileStoredKeySafetyTest extends TestCase {
 		$authorization->method('getDefaultAuthority')->willReturn('test');
 		$authorization->method('decide')->willReturn(AuthorizationDecision::allow());
 		$management = new CredentialManagementService(
-			$identity, $authorization, $this->createStub(ICredentialRepository::class),
-			new CredentialTokenService(), new CredentialServiceCatalog($classMap), $cipher
+			$identity,
+			$authorization,
+			$this->createStub(ICredentialRepository::class),
+			new CredentialTokenService(),
+			new CredentialServiceCatalog($classMap),
+			$cipher
 		);
 		return new EncryptionProfileService($settings, $resolver, $classMap, $cipher, $management);
 	}

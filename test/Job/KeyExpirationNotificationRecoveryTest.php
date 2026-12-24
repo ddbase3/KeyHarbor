@@ -8,10 +8,10 @@
  * Authorization and credential subjects follow existing shared contracts.
  *
  * Developed by Daniel Dahme
- * Licensed under GPL-3.0
+ * Licensed under GPL-3.0-or-later
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/keyharbor
  * https://github.com/ddbase3/KeyHarbor
  **********************************************************************/
 
@@ -32,9 +32,11 @@ final class KeyExpirationNotificationRecoveryTest extends TestCase {
 
 	public function testFailureLoadingExpiredCredentialsReleasesLockWithoutMarkingJobComplete(): void {
 		$repository = $this->createStub(ICredentialRepository::class);
-		$repository->method('findExpired')->willReturnCallback(static function(): never {
+		$repository->method('findExpired')->willReturnCallback(
+			static function(): never {
 			throw new RuntimeException('database unavailable');
-		});
+		}
+		);
 		$state = new NotificationTestStateStore();
 		$policy = new NotificationTestPolicy();
 		$job = $this->job($repository, state: $state);
@@ -53,9 +55,11 @@ final class KeyExpirationNotificationRecoveryTest extends TestCase {
 	public function testFailureLoadingExpiringCredentialsReleasesLockWithoutMarkingJobComplete(): void {
 		$repository = $this->createStub(ICredentialRepository::class);
 		$repository->method('findExpired')->willReturn([]);
-		$repository->method('findExpiring')->willReturnCallback(static function(): never {
+		$repository->method('findExpiring')->willReturnCallback(
+			static function(): never {
 			throw new RuntimeException('expiring credential query unavailable');
-		});
+		}
+		);
 		$state = new NotificationTestStateStore();
 		$policy = new NotificationTestPolicy();
 		$job = $this->job($repository, state: $state);
@@ -77,9 +81,11 @@ final class KeyExpirationNotificationRecoveryTest extends TestCase {
 		$credential = $this->credential('b', time() + 3600);
 		$repository = new NotificationTestRepository([], [$credential]);
 		$messages = $this->createStub(IMessageService::class);
-		$messages->method('notify')->willReturnCallback(static function(): never {
+		$messages->method('notify')->willReturnCallback(
+			static function(): never {
 			throw new RuntimeException('queue transport unavailable');
-		});
+		}
+		);
 		$logger = new NotificationTestLogger();
 		$policy = new NotificationTestPolicy();
 		$job = $this->job($repository, messages: $messages, logger: $logger);
@@ -117,10 +123,15 @@ final class KeyExpirationNotificationRecoveryTest extends TestCase {
 		$windows = [];
 		$repository = $this->createStub(ICredentialRepository::class);
 		$repository->method('findExpired')->willReturn([]);
-		$repository->method('findExpiring')->willReturnCallback(static function(int $start, int $end) use (&$windows): array {
+		$repository->method('findExpiring')->willReturnCallback(
+			static function(
+				int $start,
+				int $end
+			) use (&$windows): array {
 			$windows[] = [$start, $end];
 			return [];
-		});
+		}
+		);
 		$policy = new NotificationTestPolicy();
 		$job = $this->job($repository);
 		$job->setExecutionPolicy($policy);
@@ -136,9 +147,24 @@ final class KeyExpirationNotificationRecoveryTest extends TestCase {
 
 	public function testContextRemovesHtmlMarkupAndControlCharactersBeforeRendering(): void {
 		$credential = new ApiCredential(
-			str_repeat('c', 32), str_repeat('c', 20), '42', 'owner', '<b>Alex</b>' . "\r\n" . ' Smith',
-			'notify@example.test', 'en', '<i>Service</i>' . "\0\n" . ' key', str_repeat('a', 64),
-			false, null, null, time() - 60, time() + 3600, null, null, null, ['missing:service']
+			str_repeat('c', 32),
+			str_repeat('c', 20),
+			'42',
+			'owner',
+			'<b>Alex</b>' . "\r\n" . ' Smith',
+			'notify@example.test',
+			'en',
+			'<i>Service</i>' . "\0\n" . ' key',
+			str_repeat('a', 64),
+			false,
+			null,
+			null,
+			time() - 60,
+			time() + 3600,
+			null,
+			null,
+			null,
+			['missing:service']
 		);
 		$renderer = new NotificationTestRenderer();
 		$job = $this->job(new NotificationTestRepository([], [$credential]), renderer: $renderer);
@@ -172,9 +198,24 @@ final class KeyExpirationNotificationRecoveryTest extends TestCase {
 
 	private function credential(string $digit, ?int $expiresAt): ApiCredential {
 		return new ApiCredential(
-			str_repeat($digit, 32), str_repeat($digit, 20), '42', 'owner', 'Owner',
-			'notify@example.test', 'en', 'Credential ' . $digit, str_repeat('a', 64),
-			false, null, null, time() - 60, $expiresAt, null, null, null, ['example:read']
+			str_repeat($digit, 32),
+			str_repeat($digit, 20),
+			'42',
+			'owner',
+			'Owner',
+			'notify@example.test',
+			'en',
+			'Credential ' . $digit,
+			str_repeat('a', 64),
+			false,
+			null,
+			null,
+			time() - 60,
+			$expiresAt,
+			null,
+			null,
+			null,
+			['example:read']
 		);
 	}
 }

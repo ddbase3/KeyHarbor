@@ -8,10 +8,10 @@
  * Authorization and credential subjects follow existing shared contracts.
  *
  * Developed by Daniel Dahme
- * Licensed under GPL-3.0
+ * Licensed under GPL-3.0-or-later
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/keyharbor
  * https://github.com/ddbase3/KeyHarbor
  **********************************************************************/
 
@@ -74,8 +74,33 @@ final class IssuedCredentialTest extends TestCase {
 
 	private function credential(): ApiCredential {
 		return new ApiCredential(
-			str_repeat('a', 32), str_repeat('b', 20), '42', 'admin', 'Administrator', 'admin@example.test', 'en',
-			'Automation key', str_repeat('c', 64), false, null, null, 1000, null, null, null, null, ['example:read']
+			str_repeat(
+				'a',
+				32
+			),
+			str_repeat(
+				'b',
+				20
+			),
+			'42',
+			'admin',
+			'Administrator',
+			'admin@example.test',
+			'en',
+			'Automation key',
+			str_repeat(
+				'c',
+				64
+			),
+			false,
+			null,
+			null,
+			1000,
+			null,
+			null,
+			null,
+			null,
+			['example:read']
 		);
 	}
 }

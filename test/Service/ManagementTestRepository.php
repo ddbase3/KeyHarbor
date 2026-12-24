@@ -8,10 +8,10 @@
  * Authorization and credential subjects follow existing shared contracts.
  *
  * Developed by Daniel Dahme
- * Licensed under GPL-3.0
+ * Licensed under GPL-3.0-or-later
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/keyharbor
  * https://github.com/ddbase3/KeyHarbor
  **********************************************************************/
 
@@ -40,7 +40,9 @@ use PHPUnit\Framework\TestCase;
 
 final class ManagementTestRepository implements ICredentialRepository {
 
-	/** @var array<string,ApiCredential> */
+	/**
+	 * @var array<string,ApiCredential>
+	 */
 	private array $credentials = [];
 
 	public function insert(ApiCredential $credential): void {
@@ -69,10 +71,12 @@ final class ManagementTestRepository implements ICredentialRepository {
 	}
 
 	public function listByOwner(int|string $ownerUserId, ?array $query = null, ?int &$total = null): array {
-		$rows = array_values(array_filter(
-			$this->credentials,
-			fn(ApiCredential $credential): bool => !$credential->isServiceCredential() && $credential->getOwnerUserId() === (string)$ownerUserId
-		));
+		$rows = array_values(
+			array_filter(
+				$this->credentials,
+				fn(ApiCredential $credential): bool => !$credential->isServiceCredential() && $credential->getOwnerUserId() === (string)$ownerUserId
+			)
+		);
 		return $this->filterRows($rows, $query, $total);
 	}
 
@@ -82,18 +86,47 @@ final class ManagementTestRepository implements ICredentialRepository {
 
 	private function filterRows(array $rows, ?array $query, ?int &$total): array {
 		if ($query !== null) {
-			$rows = array_values(array_filter($rows, static function(ApiCredential $credential) use ($query): bool {
+			$rows = array_values(
+				array_filter(
+					$rows,
+					static function(ApiCredential $credential) use ($query): bool {
 				if ($query['serviceOnly'] && !$credential->isServiceCredential()) { return false; }
 				$status = $credential->isRevoked() ? 'revoked' : ($credential->isExpired($query['now']) ? 'expired' : 'active');
 				if ($query['status'] !== '' && $query['status'] !== $status) { return false; }
-				return $query['search'] === '' || stripos(implode(' ', [
-					$credential->getLabel(), $credential->getPublicId(), $credential->getOwnerUserId(), $credential->getOwnerLogin(),
-					$credential->getOwnerName(), $credential->getNotificationAddress(), $credential->getSubject()->getType(),
-					$credential->getSubject()->getId(), ...$credential->getServiceIds()
-				]), $query['search']) !== false;
-			}));
+				return $query['search'] === '' || stripos(
+					implode(
+						' ',
+						[
+							$credential->getLabel(),
+							$credential->getPublicId(),
+							$credential->getOwnerUserId(),
+							$credential->getOwnerLogin(),
+							$credential->getOwnerName(),
+							$credential->getNotificationAddress(),
+							$credential->getSubject()->getType(),
+							$credential->getSubject()->getId(),
+							...$credential->getServiceIds()
+						]
+					),
+					$query['search']
+				) !== false;
+			}
+				)
+			);
 			if ($query['sort'] === 'label') {
-				usort($rows, static fn(ApiCredential $a, ApiCredential $b): int => ($query['direction'] === 'asc' ? 1 : -1) * strcasecmp($a->getLabel(), $b->getLabel()) ?: strcmp($a->getId(), $b->getId()));
+				usort(
+					$rows,
+					static fn(
+						ApiCredential $a,
+						ApiCredential $b
+					): int => ($query['direction'] === 'asc' ? 1 : -1) * strcasecmp(
+						$a->getLabel(),
+						$b->getLabel()
+					) ?: strcmp(
+						$a->getId(),
+						$b->getId()
+					)
+				);
 			}
 			$total = count($rows);
 			return array_slice($rows, ($query['page'] - 1) * $query['pageSize'], $query['pageSize']);
@@ -118,8 +151,11 @@ final class ManagementTestRepository implements ICredentialRepository {
 	}
 
 	public function erasePersonalForOwner(int|string $ownerUserId): void {
-		$this->credentials = array_filter($this->credentials, static fn(ApiCredential $credential): bool =>
-			$credential->isServiceCredential() || $credential->getOwnerUserId() !== (string)$ownerUserId);
+		$this->credentials = array_filter(
+			$this->credentials,
+			static fn(ApiCredential $credential): bool =>
+			$credential->isServiceCredential() || $credential->getOwnerUserId() !== (string)$ownerUserId
+		);
 	}
 
 	public function deleteRevoked(string $id): bool {

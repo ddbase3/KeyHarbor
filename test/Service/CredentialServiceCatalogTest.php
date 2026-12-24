@@ -8,10 +8,10 @@
  * Authorization and credential subjects follow existing shared contracts.
  *
  * Developed by Daniel Dahme
- * Licensed under GPL-3.0
+ * Licensed under GPL-3.0-or-later
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/keyharbor
  * https://github.com/ddbase3/KeyHarbor
  **********************************************************************/
 
@@ -28,10 +28,14 @@ use UnexpectedValueException;
 final class CredentialServiceCatalogTest extends TestCase {
 
 	public function testCollectsAndSortsServicesFromAllProviders(): void {
-		$catalog = new CredentialServiceCatalog(new CatalogTestClassMap([
-			new SecondCatalogProvider(),
-			new FirstCatalogProvider()
-		]));
+		$catalog = new CredentialServiceCatalog(
+			new CatalogTestClassMap(
+				[
+					new SecondCatalogProvider(),
+					new FirstCatalogProvider()
+				]
+			)
+		);
 
 		$services = $catalog->getServices();
 
@@ -48,10 +52,14 @@ final class CredentialServiceCatalogTest extends TestCase {
 	}
 
 	public function testRejectsDuplicateServiceIdsWithoutChoosingAWinner(): void {
-		$catalog = new CredentialServiceCatalog(new CatalogTestClassMap([
-			new FirstCatalogProvider(),
-			new DuplicateCatalogProvider()
-		]));
+		$catalog = new CredentialServiceCatalog(
+			new CatalogTestClassMap(
+				[
+					new FirstCatalogProvider(),
+					new DuplicateCatalogProvider()
+				]
+			)
+		);
 
 		try {
 			$catalog->getServices();
@@ -64,9 +72,13 @@ final class CredentialServiceCatalogTest extends TestCase {
 	}
 
 	public function testRejectsInvalidProviderValues(): void {
-		$catalog = new CredentialServiceCatalog(new CatalogTestClassMap([
-			new InvalidCatalogProvider()
-		]));
+		$catalog = new CredentialServiceCatalog(
+			new CatalogTestClassMap(
+				[
+					new InvalidCatalogProvider()
+				]
+			)
+		);
 
 		$this->expectException(UnexpectedValueException::class);
 		$catalog->getServices();

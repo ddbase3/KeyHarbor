@@ -8,10 +8,10 @@
  * Authorization and credential subjects follow existing shared contracts.
  *
  * Developed by Daniel Dahme
- * Licensed under GPL-3.0
+ * Licensed under GPL-3.0-or-later
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/keyharbor
  * https://github.com/ddbase3/KeyHarbor
  **********************************************************************/
 
@@ -45,9 +45,11 @@ final class KeyHarborAuthenticationTest extends TestCase {
 			CredentialIdentityResult::success('credential-1', '28038')
 		);
 		$authentication = new KeyHarborAuthentication(
-			new AuthenticationTestRequest([
-				'HTTP_AUTHORIZATION' => 'Bearer b3k_public_secret'
-			]),
+			new AuthenticationTestRequest(
+				[
+					'HTTP_AUTHORIZATION' => 'Bearer b3k_public_secret'
+				]
+			),
 			$access,
 			new AuthenticationTestUsermanager()
 		);
@@ -64,9 +66,11 @@ final class KeyHarborAuthenticationTest extends TestCase {
 			)
 		);
 		$authentication = new KeyHarborAuthentication(
-			new AuthenticationTestRequest([
-				'HTTP_AUTHORIZATION' => 'Bearer invalid'
-			]),
+			new AuthenticationTestRequest(
+				[
+					'HTTP_AUTHORIZATION' => 'Bearer invalid'
+				]
+			),
 			$access,
 			new AuthenticationTestUsermanager()
 		);
@@ -97,15 +101,17 @@ final class KeyHarborAuthenticationTest extends TestCase {
 			CredentialIdentityResult::success('credential-1', 42)
 		);
 		$authentication = new KeyHarborAuthentication(
-			new AuthenticationTestRequest([
-				'HTTP_AUTHORIZATION' => 'Bearer b3k_public_secret',
-				'HTTP_X_BASE3_TIMESTAMP' => '1785163584',
-				'HTTP_X_BASE3_NONCE' => 'nonce-1',
-				'HTTP_X_BASE3_SIGNATURE' => str_repeat('a', 64),
-				'REQUEST_METHOD' => 'POST',
-				'REQUEST_URI' => '/api/example?mode=write',
-				'QUERY_STRING' => 'name=api&out=example&mode=write'
-			]),
+			new AuthenticationTestRequest(
+				[
+					'HTTP_AUTHORIZATION' => 'Bearer b3k_public_secret',
+					'HTTP_X_BASE3_TIMESTAMP' => '1785163584',
+					'HTTP_X_BASE3_NONCE' => 'nonce-1',
+					'HTTP_X_BASE3_SIGNATURE' => str_repeat('a', 64),
+					'REQUEST_METHOD' => 'POST',
+					'REQUEST_URI' => '/api/example?mode=write',
+					'QUERY_STRING' => 'name=api&out=example&mode=write'
+				]
+			),
 			$access,
 			new AuthenticationTestUsermanager()
 		);
@@ -125,15 +131,17 @@ final class KeyHarborAuthenticationTest extends TestCase {
 			CredentialIdentityResult::success('credential-1', 42)
 		);
 		$authentication = new KeyHarborAuthentication(
-			new AuthenticationTestRequest([
-				'HTTP_AUTHORIZATION' => 'Bearer b3k_public_secret',
-				'HTTP_X_BASE3_TIMESTAMP' => '1785163584',
-				'HTTP_X_BASE3_NONCE' => 'nonce-1',
-				'HTTP_X_BASE3_SIGNATURE' => str_repeat('a', 64),
-				'REQUEST_METHOD' => 'POST',
-				'REQUEST_URI' => '/entitydatamicroservice.json',
-				'QUERY_STRING' => 'name=entitydatamicroservice&out=json&name=index&out=php'
-			]),
+			new AuthenticationTestRequest(
+				[
+					'HTTP_AUTHORIZATION' => 'Bearer b3k_public_secret',
+					'HTTP_X_BASE3_TIMESTAMP' => '1785163584',
+					'HTTP_X_BASE3_NONCE' => 'nonce-1',
+					'HTTP_X_BASE3_SIGNATURE' => str_repeat('a', 64),
+					'REQUEST_METHOD' => 'POST',
+					'REQUEST_URI' => '/entitydatamicroservice.json',
+					'QUERY_STRING' => 'name=entitydatamicroservice&out=json&name=index&out=php'
+				]
+			),
 			$access,
 			new AuthenticationTestUsermanager()
 		);
@@ -149,15 +157,17 @@ final class KeyHarborAuthenticationTest extends TestCase {
 			CredentialIdentityResult::success('credential-1', 42)
 		);
 		$authentication = new KeyHarborAuthentication(
-			new AuthenticationTestRequest([
-				'HTTP_AUTHORIZATION' => 'Bearer b3k_public_secret',
-				'HTTP_X_BASE3_TIMESTAMP' => '1785163584',
-				'HTTP_X_BASE3_NONCE' => 'nonce-2',
-				'HTTP_X_BASE3_SIGNATURE' => str_repeat('b', 64),
-				'REQUEST_METHOD' => 'POST',
-				'REQUEST_URI' => '/entitydatamicroservice.json?tag=a%2Bb&tag=two&empty=&flag',
-				'QUERY_STRING' => 'name=entitydatamicroservice&out=json&tag=a%2Bb&tag=two&empty=&flag'
-			]),
+			new AuthenticationTestRequest(
+				[
+					'HTTP_AUTHORIZATION' => 'Bearer b3k_public_secret',
+					'HTTP_X_BASE3_TIMESTAMP' => '1785163584',
+					'HTTP_X_BASE3_NONCE' => 'nonce-2',
+					'HTTP_X_BASE3_SIGNATURE' => str_repeat('b', 64),
+					'REQUEST_METHOD' => 'POST',
+					'REQUEST_URI' => '/entitydatamicroservice.json?tag=a%2Bb&tag=two&empty=&flag',
+					'QUERY_STRING' => 'name=entitydatamicroservice&out=json&tag=a%2Bb&tag=two&empty=&flag'
+				]
+			),
 			$access,
 			new AuthenticationTestUsermanager()
 		);
@@ -172,28 +182,33 @@ final class KeyHarborAuthenticationTest extends TestCase {
 		$nonce = 'nonce-rewrite';
 		$secret = 'test-secret';
 		$signer = new \Base3\CredentialFoundation\Security\HmacRequestSigner();
-		$signature = $signer->sign(new HmacAuthenticationRequest(
-			$token,
-			'POST',
-			'/entitydatamicroservice.json',
-			'',
-			$timestamp,
-			$nonce,
-			str_repeat('0', 64)
-		), $secret);
+		$signature = $signer->sign(
+			new HmacAuthenticationRequest(
+				$token,
+				'POST',
+				'/entitydatamicroservice.json',
+				'',
+				$timestamp,
+				$nonce,
+				str_repeat('0', 64)
+			),
+			$secret
+		);
 		$access = new AuthenticationTestCredentialAccess(
 			CredentialIdentityResult::success('credential-1', 42)
 		);
 		$authentication = new KeyHarborAuthentication(
-			new AuthenticationTestRequest([
-				'HTTP_AUTHORIZATION' => 'Bearer ' . $token,
-				'HTTP_X_BASE3_TIMESTAMP' => (string)$timestamp,
-				'HTTP_X_BASE3_NONCE' => $nonce,
-				'HTTP_X_BASE3_SIGNATURE' => $signature,
-				'REQUEST_METHOD' => 'POST',
-				'REQUEST_URI' => '/entitydatamicroservice.json',
-				'QUERY_STRING' => 'name=entitydatamicroservice&out=json&name=index&out=php'
-			]),
+			new AuthenticationTestRequest(
+				[
+					'HTTP_AUTHORIZATION' => 'Bearer ' . $token,
+					'HTTP_X_BASE3_TIMESTAMP' => (string)$timestamp,
+					'HTTP_X_BASE3_NONCE' => $nonce,
+					'HTTP_X_BASE3_SIGNATURE' => $signature,
+					'REQUEST_METHOD' => 'POST',
+					'REQUEST_URI' => '/entitydatamicroservice.json',
+					'QUERY_STRING' => 'name=entitydatamicroservice&out=json&name=index&out=php'
+				]
+			),
 			$access,
 			new AuthenticationTestUsermanager()
 		);

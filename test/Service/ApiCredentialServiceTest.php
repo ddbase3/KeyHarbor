@@ -8,10 +8,10 @@
  * Authorization and credential subjects follow existing shared contracts.
  *
  * Developed by Daniel Dahme
- * Licensed under GPL-3.0
+ * Licensed under GPL-3.0-or-later
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/keyharbor
  * https://github.com/ddbase3/KeyHarbor
  **********************************************************************/
 
@@ -161,19 +161,67 @@ final class ApiCredentialServiceTest extends TestCase {
 	}
 
 	public function testServiceCredentialRequiresExplicitMethodAndNeverReturnsUserId(): void {
-		[$service, $token, $credential, $signer] = $this->serviceWithCredential(['example:read'], null, null, true, true);
-		$unsigned = new HmacAuthenticationRequest($token, 'GET', '/resource', '', time(), 'technical-nonce', str_repeat('a', 64));
+		[
+			$service,
+			$token,
+			$credential,
+			$signer
+		] = $this->serviceWithCredential(
+			['example:read'],
+			null,
+			null,
+			true,
+			true
+		);
+		$unsigned = new HmacAuthenticationRequest(
+			$token,
+			'GET',
+			'/resource',
+			'',
+			time(),
+			'technical-nonce',
+			str_repeat(
+				'a',
+				64
+			)
+		);
 		$secret = (new CredentialTokenService())->parse($token)->getSecret();
-		$request = new HmacAuthenticationRequest($token, 'GET', '/resource', '', $unsigned->getTimestamp(), 'technical-nonce', $signer->sign($unsigned, $secret));
+		$request = new HmacAuthenticationRequest(
+			$token,
+			'GET',
+			'/resource',
+			'',
+			$unsigned->getTimestamp(),
+			'technical-nonce',
+			$signer->sign(
+				$unsigned,
+				$secret
+			)
+		);
 		$identity = $service->identifyHmac($request);
 		self::assertTrue($identity->isAuthenticated());
 		self::assertNull($identity->getUserId());
 		self::assertSame('contourz', $identity->getSubject()->getId());
-		self::assertSame(CredentialAuthenticationResult::FAILURE_OPERATION_REQUIRED, $service->authorizeService('example:read')->getFailureCode());
-		self::assertSame(CredentialAuthenticationResult::FAILURE_OPERATION_NOT_GRANTED, $service->authorizeOperation('example:read', 'deleteEntry')->getFailureCode());
+		self::assertSame(
+			CredentialAuthenticationResult::FAILURE_OPERATION_REQUIRED,
+			$service->authorizeService('example:read')->getFailureCode()
+		);
+		self::assertSame(
+			CredentialAuthenticationResult::FAILURE_OPERATION_NOT_GRANTED,
+			$service->authorizeOperation(
+				'example:read',
+				'deleteEntry'
+			)->getFailureCode()
+		);
 		self::assertTrue($service->authorizeOperation('example:read', 'getEntries')->isAuthenticated());
 		self::assertNull($service->authorizeOperation('example:read', 'getEntries')->getUserId());
-		self::assertSame(CredentialAuthenticationResult::FAILURE_HMAC_REQUIRED, $service->authenticateBearer($token, 'example:read')->getFailureCode());
+		self::assertSame(
+			CredentialAuthenticationResult::FAILURE_HMAC_REQUIRED,
+			$service->authenticateBearer(
+				$token,
+				'example:read'
+			)->getFailureCode()
+		);
 	}
 
 	public function testRejectsHmacForBearerOnlyCredential(): void {
@@ -245,8 +293,13 @@ final class ApiCredentialServiceTest extends TestCase {
 	public function testHmacRejectsTimestampOutsideMaximumClockSkew(): void {
 		[$service, $token] = $this->serviceWithCredential(['example:read'], null, null, true);
 		$request = new HmacAuthenticationRequest(
-			$token, 'POST', '/resource', '', time() - 7200,
-			'valid-nonce', str_repeat('a', 64)
+			$token,
+			'POST',
+			'/resource',
+			'',
+			time() - 7200,
+			'valid-nonce',
+			str_repeat('a', 64)
 		);
 
 		self::assertSame(
@@ -258,8 +311,13 @@ final class ApiCredentialServiceTest extends TestCase {
 	public function testHmacRejectsOversizedNonceBeforeSignatureVerification(): void {
 		[$service, $token] = $this->serviceWithCredential(['example:read'], null, null, true);
 		$request = new HmacAuthenticationRequest(
-			$token, 'POST', '/resource', '', time(),
-			str_repeat('n', 256), str_repeat('a', 64)
+			$token,
+			'POST',
+			'/resource',
+			'',
+			time(),
+			str_repeat('n', 256),
+			str_repeat('a', 64)
 		);
 
 		self::assertSame(
@@ -271,8 +329,14 @@ final class ApiCredentialServiceTest extends TestCase {
 	public function testHmacRejectsIncorrectRequestSignature(): void {
 		[$service, $token] = $this->serviceWithCredential(['example:read'], null, null, true);
 		$request = new HmacAuthenticationRequest(
-			$token, 'POST', '/resource', '', time(),
-			'valid-nonce', str_repeat('a', 64), 'body'
+			$token,
+			'POST',
+			'/resource',
+			'',
+			time(),
+			'valid-nonce',
+			str_repeat('a', 64),
+			'body'
 		);
 
 		self::assertSame(
@@ -302,7 +366,13 @@ final class ApiCredentialServiceTest extends TestCase {
 	public function testFutureHmacTimestampOutsideDefaultToleranceIsRejected(): void {
 		[$service, $token] = $this->serviceWithCredential(['example:read'], null, null, true);
 		$request = new HmacAuthenticationRequest(
-			$token, 'GET', '/resource', '', time() + 3600, 'future-nonce', str_repeat('a', 64)
+			$token,
+			'GET',
+			'/resource',
+			'',
+			time() + 3600,
+			'future-nonce',
+			str_repeat('a', 64)
 		);
 
 		self::assertSame(
@@ -331,7 +401,13 @@ final class ApiCredentialServiceTest extends TestCase {
 		$timestamp = time();
 		$valid = $this->signedHmacRequest($token, $signer, $timestamp, 'valid-nonce');
 		$invalid = new HmacAuthenticationRequest(
-			$token, 'GET', '/resource', '', $timestamp, 'another-nonce', str_repeat('f', 64)
+			$token,
+			'GET',
+			'/resource',
+			'',
+			$timestamp,
+			'another-nonce',
+			str_repeat('f', 64)
 		);
 
 		self::assertTrue($service->identifyHmac($valid)->isAuthenticated());
@@ -374,10 +450,24 @@ final class ApiCredentialServiceTest extends TestCase {
 	}
 
 	public function testClockSkewConfigurationHasAThirtySecondMinimum(): void {
-		[$service, $token, , $signer] = $this->serviceWithCredential(['example:read'], null, null, true, false, 0);
-		self::assertTrue($service->identifyHmac(
-			$this->signedHmacRequest($token, $signer, time() - 15, 'within-minimum')
-		)->isAuthenticated());
+		[
+			$service,
+			$token,
+			,
+			$signer
+		] = $this->serviceWithCredential(
+			['example:read'],
+			null,
+			null,
+			true,
+			false,
+			0
+		);
+		self::assertTrue(
+			$service->identifyHmac(
+				$this->signedHmacRequest($token, $signer, time() - 15, 'within-minimum')
+			)->isAuthenticated()
+		);
 		self::assertSame(
 			CredentialIdentityResult::FAILURE_INVALID_TIMESTAMP,
 			$service->identifyHmac(
@@ -387,10 +477,24 @@ final class ApiCredentialServiceTest extends TestCase {
 	}
 
 	public function testClockSkewConfigurationHasAOneHourMaximum(): void {
-		[$service, $token, , $signer] = $this->serviceWithCredential(['example:read'], null, null, true, false, 7200);
-		self::assertTrue($service->identifyHmac(
-			$this->signedHmacRequest($token, $signer, time() - 3450, 'within-maximum')
-		)->isAuthenticated());
+		[
+			$service,
+			$token,
+			,
+			$signer
+		] = $this->serviceWithCredential(
+			['example:read'],
+			null,
+			null,
+			true,
+			false,
+			7200
+		);
+		self::assertTrue(
+			$service->identifyHmac(
+				$this->signedHmacRequest($token, $signer, time() - 3450, 'within-maximum')
+			)->isAuthenticated()
+		);
 		self::assertSame(
 			CredentialIdentityResult::FAILURE_INVALID_TIMESTAMP,
 			$service->identifyHmac(
@@ -401,7 +505,13 @@ final class ApiCredentialServiceTest extends TestCase {
 
 	public function testWrongDeploymentMasterKeyRejectsHmacIdentityWithoutReturningTheSecret(): void {
 		[$service, $token, , $signer] = $this->serviceWithCredential(
-			['example:read'], null, null, true, false, null, true
+			['example:read'],
+			null,
+			null,
+			true,
+			false,
+			null,
+			true
 		);
 		$request = $this->signedHmacRequest($token, $signer, time(), 'unreadable-secret');
 		$result = $service->identifyHmac($request);
@@ -419,7 +529,13 @@ final class ApiCredentialServiceTest extends TestCase {
 		$timestamp = time();
 		$nonce = 'retry-after-invalid-signature';
 		$invalid = new HmacAuthenticationRequest(
-			$token, 'GET', '/resource', '', $timestamp, $nonce, str_repeat('f', 64)
+			$token,
+			'GET',
+			'/resource',
+			'',
+			$timestamp,
+			$nonce,
+			str_repeat('f', 64)
 		);
 		self::assertSame(
 			CredentialIdentityResult::FAILURE_INVALID_SIGNATURE,
@@ -433,13 +549,30 @@ final class ApiCredentialServiceTest extends TestCase {
 		);
 	}
 
-	private function signedHmacRequest(string $token, HmacRequestSigner $signer, int $timestamp, string $nonce): HmacAuthenticationRequest {
+	private function signedHmacRequest(
+		string $token,
+		HmacRequestSigner $signer,
+		int $timestamp,
+		string $nonce
+	): HmacAuthenticationRequest {
 		$unsigned = new HmacAuthenticationRequest(
-			$token, 'GET', '/resource', '', $timestamp, $nonce, str_repeat('0', 64)
+			$token,
+			'GET',
+			'/resource',
+			'',
+			$timestamp,
+			$nonce,
+			str_repeat('0', 64)
 		);
 		$secret = (new CredentialTokenService())->parse($token)->getSecret();
 		return new HmacAuthenticationRequest(
-			$token, 'GET', '/resource', '', $timestamp, $nonce, $signer->sign($unsigned, $secret)
+			$token,
+			'GET',
+			'/resource',
+			'',
+			$timestamp,
+			$nonce,
+			$signer->sign($unsigned, $secret)
 		);
 	}
 
@@ -481,13 +614,20 @@ final class ApiCredentialServiceTest extends TestCase {
 			null,
 			null,
 			$serviceIds,
-			$technical ? new \Base3\CredentialFoundation\Dto\CredentialSubject('service', 'contourz') : null,
+			$technical ? new \Base3\CredentialFoundation\Dto\CredentialSubject(
+				'service',
+				'contourz'
+			) : null,
 			$technical ? ['example:read' => ['getEntries']] : []
 		);
 		$repository = new AuthenticationTestRepository([$credential]);
-		$catalog = new CredentialServiceCatalog(new AuthenticationTestClassMap([
-			new AuthenticationTestProvider()
-		]));
+		$catalog = new CredentialServiceCatalog(
+			new AuthenticationTestClassMap(
+				[
+					new AuthenticationTestProvider()
+				]
+			)
+		);
 
 		$signer = new HmacRequestSigner();
 		$serviceConfiguration = $configuration;
@@ -498,7 +638,10 @@ final class ApiCredentialServiceTest extends TestCase {
 		if ($wrongDecryptionKey) {
 			$keyConfiguration = $this->createStub(IConfiguration::class);
 			$keyConfiguration->method('getValue')->willReturn(base64_encode(str_repeat('z', 32)));
-			$cipher = new CredentialSecretCipher($keyConfiguration, new AuthenticationTestConfigValueResolver());
+			$cipher = new CredentialSecretCipher(
+				$keyConfiguration,
+				new AuthenticationTestConfigValueResolver()
+			);
 		}
 		if ($users === null) {
 			$users = $this->createStub(IUsermanager::class);

@@ -8,10 +8,10 @@
  * Authorization and credential subjects follow existing shared contracts.
  *
  * Developed by Daniel Dahme
- * Licensed under GPL-3.0
+ * Licensed under GPL-3.0-or-later
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/keyharbor
  * https://github.com/ddbase3/KeyHarbor
  **********************************************************************/
 
@@ -68,7 +68,12 @@ final class CredentialManagementService {
 			return false;
 		}
 
-		return $this->authorization->decide(new AuthorizationRequest($this->authorization->getDefaultAuthority(), Permission::for('system', 'admin')))->isAllowed();
+		return $this->authorization->decide(
+			new AuthorizationRequest(
+				$this->authorization->getDefaultAuthority(),
+				Permission::for('system', 'admin')
+			)
+		)->isAllowed();
 	}
 
 	/**
@@ -202,14 +207,22 @@ final class CredentialManagementService {
 			(string)$actor->id,
 			$ownerLogin,
 			trim((string)($actor->name ?? '')) ?: $ownerLogin,
-			$this->normalizeNotificationAddress($notificationAddress, (string)($actor->email ?? ''), $expiresAt),
+			$this->normalizeNotificationAddress(
+				$notificationAddress,
+				(string)($actor->email ?? ''),
+				$expiresAt
+			),
 			$this->normalizeNotificationLanguage($notificationLanguage, (string)($actor->lang ?? '')),
 			$this->normalizeLabel($label),
 			$generatedToken->getSecretHash(),
 			true,
 			$encryptedSecret->getCiphertext(),
 			$encryptedSecret->getNonce(),
-			time(), $expiresAt, null, null, null,
+			time(),
+			$expiresAt,
+			null,
+			null,
+			null,
 			array_keys($grants),
 			$subject,
 			$grants,
@@ -244,15 +257,25 @@ final class CredentialManagementService {
 		$this->requireAdmin();
 		$credential = $this->requireServiceCredential($credentialId);
 		if ($credential->isRevoked()) {
-			throw new CredentialManagementException(CredentialManagementException::REVOKED, 'Revoked credentials cannot be edited.');
+			throw new CredentialManagementException(
+				CredentialManagementException::REVOKED,
+				'Revoked credentials cannot be edited.'
+			);
 		}
 		$grants = $this->normalizeOperationGrants($operationGrants);
 		$constraints = $this->normalizeResourceConstraints($resourceConstraints, $grants);
 		$expiresAt = $this->normalizeExpiresAt($expiresAt, $credential);
 		$updated = $credential->withManagementData(
 			$this->normalizeLabel($label),
-			$this->normalizeNotificationAddress($notificationAddress, $credential->getNotificationAddress(), $expiresAt),
-			$this->normalizeNotificationLanguage($notificationLanguage, $credential->getNotificationLanguage()),
+			$this->normalizeNotificationAddress(
+				$notificationAddress,
+				$credential->getNotificationAddress(),
+				$expiresAt
+			),
+			$this->normalizeNotificationLanguage(
+				$notificationLanguage,
+				$credential->getNotificationLanguage()
+			),
 			$expiresAt,
 			array_keys($grants),
 			$grants,
@@ -275,15 +298,24 @@ final class CredentialManagementService {
 		$this->requireAdmin();
 		$credential = $this->requireServiceCredential($credentialId);
 		if ($credential->isRevoked()) {
-			throw new CredentialManagementException(CredentialManagementException::REVOKED, 'Revoked credentials cannot be rotated.');
+			throw new CredentialManagementException(
+				CredentialManagementException::REVOKED,
+				'Revoked credentials cannot be rotated.'
+			);
 		}
 		if ($credential->isExpired(time())) {
-			throw new CredentialManagementException(CredentialManagementException::EXPIRED, 'Extend expiration before rotating an expired credential.');
+			throw new CredentialManagementException(
+				CredentialManagementException::EXPIRED,
+				'Extend expiration before rotating an expired credential.'
+			);
 		}
 		$token = $this->tokenService->generateForCredential($credential->getId());
 		$secret = $this->secretCipher->encrypt($token->getSecret());
 		$updated = $credential->withRotatedSecret(
-			$token->getPublicId(), $token->getSecretHash(), $secret->getCiphertext(), $secret->getNonce()
+			$token->getPublicId(),
+			$token->getSecretHash(),
+			$secret->getCiphertext(),
+			$secret->getNonce()
 		);
 		if (!$this->repository->update($updated)) {
 			throw $this->notFound();
@@ -320,7 +352,11 @@ final class CredentialManagementService {
 				throw new InvalidArgumentException('Service does not declare resource attributes.');
 			}
 			foreach ($operations as $operation => $expression) {
-				if (!is_string($operation) || !in_array($operation, $grants[$serviceId], true) || !is_array($expression)) {
+				if (!is_string($operation) || !in_array(
+					$operation,
+					$grants[$serviceId],
+					true
+				) || !is_array($expression)) {
 					throw new InvalidArgumentException('Resource constraint operation is not granted.');
 				}
 				$normalized[$serviceId][$operation] = $validator->validate($expression, $service);
@@ -499,7 +535,12 @@ final class CredentialManagementService {
 
 	private function requireAdmin(): void {
 		$this->getCurrentUser();
-		if (!$this->authorization->decide(new AuthorizationRequest($this->authorization->getDefaultAuthority(), Permission::for('system', 'admin')))->isAllowed()) {
+		if (!$this->authorization->decide(
+			new AuthorizationRequest(
+				$this->authorization->getDefaultAuthority(),
+				Permission::for('system', 'admin')
+			)
+		)->isAllowed()) {
 			throw new CredentialManagementException(
 				CredentialManagementException::ACCESS_DENIED,
 				'System administrator permission is required.'

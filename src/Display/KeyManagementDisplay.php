@@ -8,10 +8,10 @@
  * Authorization and credential subjects follow existing shared contracts.
  *
  * Developed by Daniel Dahme
- * Licensed under GPL-3.0
+ * Licensed under GPL-3.0-or-later
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/keyharbor
  * https://github.com/ddbase3/KeyHarbor
  **********************************************************************/
 
@@ -60,10 +60,12 @@ final class KeyManagementDisplay implements IDisplay {
 	}
 
 	public function getOutput(string $out = 'html', bool $final = false): string {
-		if (!$this->settingsAuthorization->decide(new AuthorizationRequest(
-			$this->settingsAuthorization->getDefaultAuthority(),
-			Permission::for('feature', \Base3\KeyHarbor\SettingsTab\KeymanagementSettingsTab::getName())
-		))->isAllowed()) {
+		if (!$this->settingsAuthorization->decide(
+			new AuthorizationRequest(
+				$this->settingsAuthorization->getDefaultAuthority(),
+				Permission::for('feature', \Base3\KeyHarbor\SettingsTab\KeymanagementSettingsTab::getName())
+			)
+		)->isAllowed()) {
 			http_response_code(403);
 			return '';
 		}
@@ -117,10 +119,12 @@ final class KeyManagementDisplay implements IDisplay {
 		$this->view->assign('translations', $translations);
 		$this->view->assign(
 			'service',
-			$this->linkTargetService->getLink([
-				'name' => self::getName(),
-				'out' => 'json'
-			])
+			$this->linkTargetService->getLink(
+				[
+					'name' => self::getName(),
+					'out' => 'json'
+				]
+			)
 		);
 		$this->view->assign(
 			'cssUrl',
@@ -131,9 +135,18 @@ final class KeyManagementDisplay implements IDisplay {
 			$this->assetResolver->resolve('plugin/ClientStack/assets/modulargrid/index.js')
 		);
 
-		$this->view->assign('gridCssUrl', $this->assetResolver->resolve('plugin/ClientStack/assets/modulargrid/styles/modulargrid.css'));
-		$this->view->assign('dialogCssUrl', $this->assetResolver->resolve('plugin/ClientStack/assets/modulardialog/styles/modulardialog.css'));
-		$this->view->assign('dialogJsUrl', $this->assetResolver->resolve('plugin/ClientStack/assets/modulardialog/index.js'));
+		$this->view->assign(
+			'gridCssUrl',
+			$this->assetResolver->resolve('plugin/ClientStack/assets/modulargrid/styles/modulargrid.css')
+		);
+		$this->view->assign(
+			'dialogCssUrl',
+			$this->assetResolver->resolve('plugin/ClientStack/assets/modulardialog/styles/modulardialog.css')
+		);
+		$this->view->assign(
+			'dialogJsUrl',
+			$this->assetResolver->resolve('plugin/ClientStack/assets/modulardialog/index.js')
+		);
 
 		return $this->view->loadTemplate();
 	}
@@ -162,9 +175,13 @@ final class KeyManagementDisplay implements IDisplay {
 				'error' => $exception->getMessage()
 			];
 		} catch (Throwable $throwable) {
-			$this->logFailure('KeyHarbor user request failed.', $throwable, [
-				'error_id' => $errorId
-			]);
+			$this->logFailure(
+				'KeyHarbor user request failed.',
+				$throwable,
+				[
+					'error_id' => $errorId
+				]
+			);
 			$response = [
 				'ok' => false,
 				'error_code' => 'internal_error',
@@ -200,16 +217,19 @@ final class KeyManagementDisplay implements IDisplay {
 			$user = $this->managementService->getCurrentUser();
 			$now = time();
 			$total = null;
-			$credentials = $this->managementService->listForCurrentUser([
-				'page' => $this->readPageNumber($payload, 'page', 1),
-				'pageSize' => $this->readPageNumber($payload, 'pageSize', 50),
-				'search' => $this->readString($payload, 'search'),
-				'status' => $this->readString($payload, 'status'),
-				'sort' => $this->readString($payload, 'sort', 'created_at') ?: 'created_at',
-				'direction' => $this->readString($payload, 'direction', 'desc') ?: 'desc',
-				'serviceOnly' => false,
-				'now' => $now
-			], $total);
+			$credentials = $this->managementService->listForCurrentUser(
+				[
+					'page' => $this->readPageNumber($payload, 'page', 1),
+					'pageSize' => $this->readPageNumber($payload, 'pageSize', 50),
+					'search' => $this->readString($payload, 'search'),
+					'status' => $this->readString($payload, 'status'),
+					'sort' => $this->readString($payload, 'sort', 'created_at') ?: 'created_at',
+					'direction' => $this->readString($payload, 'direction', 'desc') ?: 'desc',
+					'serviceOnly' => false,
+					'now' => $now
+				],
+				$total
+			);
 			return [
 				'ok' => true,
 				'profile' => $this->userToArray(
@@ -222,7 +242,10 @@ final class KeyManagementDisplay implements IDisplay {
 				),
 				'total' => $total,
 				'credentials' => array_map(
-					fn(ApiCredential $credential): array => $this->credentialToArray($credential, $now),
+					fn(ApiCredential $credential): array => $this->credentialToArray(
+						$credential,
+						$now
+					),
 					$credentials
 				)
 			];
@@ -357,7 +380,9 @@ final class KeyManagementDisplay implements IDisplay {
 		return $value;
 	}
 
-	/** @param array<string,mixed> $payload */
+	/**
+	 * @param array<string,mixed> $payload
+	 */
 	private function readNullableTimestamp(array $payload, string $key): ?int {
 		$value = $payload[$key] ?? null;
 		if ($value === null || $value === '') {
@@ -409,9 +434,12 @@ final class KeyManagementDisplay implements IDisplay {
 		}
 		$parts[] = $this->formatThrowable($throwable);
 
-		$this->logger->error(implode(' ', $parts), [
-			'scope' => 'keyharbor'
-		]);
+		$this->logger->error(
+			implode(' ', $parts),
+			[
+				'scope' => 'keyharbor'
+			]
+		);
 	}
 
 	private function formatThrowable(Throwable $throwable): string {

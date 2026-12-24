@@ -8,10 +8,10 @@
  * Authorization and credential subjects follow existing shared contracts.
  *
  * Developed by Daniel Dahme
- * Licensed under GPL-3.0
+ * Licensed under GPL-3.0-or-later
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/keyharbor
  * https://github.com/ddbase3/KeyHarbor
  **********************************************************************/
 
@@ -35,14 +35,16 @@ final class KeyExpirationNotificationEdgeCasesTest extends TestCase {
 	public function testJobConfigurationIsLoadedOnceForActivationAndPriority(): void {
 		$reads = 0;
 		$config = $this->createStub(IConfiguration::class);
-		$config->method('get')->willReturnCallback(static function(string $section) use (&$reads): array {
+		$config->method('get')->willReturnCallback(
+			static function(string $section) use (&$reads): array {
 			self::assertSame('job', $section);
 			$reads++;
 			return [
 				'keyexpirationnotificationjob.active' => '1',
 				'keyexpirationnotificationjob.priority' => '7'
 			];
-		});
+		}
+		);
 		$job = $this->job(new NotificationTestRepository([], []), configuration: $config);
 
 		self::assertTrue($job->isActive());
@@ -83,12 +85,15 @@ final class KeyExpirationNotificationEdgeCasesTest extends TestCase {
 		self::assertCount(1, $messages->messages);
 		$message = $messages->messages[0];
 		self::assertSame('keyharborexpired', $message->getTypeName());
-		self::assertSame([
-			'keyharbor_credential_id' => $credential->getId(),
-			'keyharbor_public_id' => $credential->getPublicId(),
-			'keyharbor_owner_user_id' => '42',
-			'keyharbor_notification_kind' => 'expired'
-		], $message->getMetadata());
+		self::assertSame(
+			[
+				'keyharbor_credential_id' => $credential->getId(),
+				'keyharbor_public_id' => $credential->getPublicId(),
+				'keyharbor_owner_user_id' => '42',
+				'keyharbor_notification_kind' => 'expired'
+			],
+			$message->getMetadata()
+		);
 		self::assertSame([], $message->getRecipients());
 		self::assertSame(['42'], $messages->targets);
 		self::assertSame(1, $policy->markCount);
@@ -120,9 +125,11 @@ final class KeyExpirationNotificationEdgeCasesTest extends TestCase {
 		$credential = $this->credential('c', time() + 60);
 		$repository = new NotificationTestRepository([], [$credential]);
 		$renderer = $this->createStub(IMessageRenderer::class);
-		$renderer->method('render')->willReturnCallback(static function(): never {
+		$renderer->method('render')->willReturnCallback(
+			static function(): never {
 			throw new RuntimeException('Template rendering unavailable.');
-		});
+		}
+		);
 		$messages = new NotificationTestMessageService();
 		$logger = new NotificationTestLogger();
 		$job = $this->job($repository, renderer: $renderer, messages: $messages, logger: $logger);
@@ -174,12 +181,16 @@ final class KeyExpirationNotificationEdgeCasesTest extends TestCase {
 	}
 
 	public function testUnknownServiceLabelsAndLongLanguagesRemainBounded(): void {
-		$credential = $this->credential('f', time() + 60, ' Very-Long-Language-Identifier ', ['unknown:service']);
+		$credential = $this->credential(
+			'f',
+			time() + 60,
+			' Very-Long-Language-Identifier ',
+			['unknown:service']
+		);
 		$renderer = new NotificationTestRenderer();
 		$job = $this->job(
 			new NotificationTestRepository([], [$credential]),
 			renderer: $renderer,
-
 		);
 		$job->setExecutionPolicy(new NotificationTestPolicy());
 		self::assertStringContainsString('queued: 1', $job->go());
@@ -189,19 +200,35 @@ final class KeyExpirationNotificationEdgeCasesTest extends TestCase {
 
 	public function testTechnicalCredentialUsesAdministrativeManagementLink(): void {
 		$credential = new ApiCredential(
-			str_repeat('1', 32), str_repeat('1', 20), '42', 'owner', 'Owner Name',
-			'notify@example.test', 'en', 'Technical key', str_repeat('a', 64),
-			true, 'ciphertext', 'nonce', time() - 60, time() + 3600,
-			null, null, null, ['example:read'],
+			str_repeat('1', 32),
+			str_repeat('1', 20),
+			'42',
+			'owner',
+			'Owner Name',
+			'notify@example.test',
+			'en',
+			'Technical key',
+			str_repeat('a', 64),
+			true,
+			'ciphertext',
+			'nonce',
+			time() - 60,
+			time() + 3600,
+			null,
+			null,
+			null,
+			['example:read'],
 			new CredentialSubject(CredentialSubject::TYPE_SERVICE, 'automation'),
 			['example:read' => ['getEntries']]
 		);
 		$linkTarget = $this->createStub(ILinkTargetService::class);
 		$requested = [];
-		$linkTarget->method('getLink')->willReturnCallback(static function(array $target) use (&$requested): string {
+		$linkTarget->method('getLink')->willReturnCallback(
+			static function(array $target) use (&$requested): string {
 			$requested[] = $target;
 			return '/admin-credentials';
-		});
+		}
+		);
 		$renderer = new NotificationTestRenderer();
 		$job = $this->job(
 			new NotificationTestRepository([], [$credential]),
@@ -237,12 +264,31 @@ final class KeyExpirationNotificationEdgeCasesTest extends TestCase {
 		);
 	}
 
-	private function credential(string $digit, ?int $expiresAt, string $language = 'en', array $services = ['example:read']): ApiCredential {
+	private function credential(
+		string $digit,
+		?int $expiresAt,
+		string $language = 'en',
+		array $services = ['example:read']
+	): ApiCredential {
 		return new ApiCredential(
-			str_repeat($digit, 32), str_repeat($digit, 20), '42', 'owner', 'Owner Name',
-			'notify@example.test', $language, 'Credential ' . $digit,
-			str_repeat('a', 64), false, null, null, time() - 60, $expiresAt,
-			null, null, null, $services
+			str_repeat($digit, 32),
+			str_repeat($digit, 20),
+			'42',
+			'owner',
+			'Owner Name',
+			'notify@example.test',
+			$language,
+			'Credential ' . $digit,
+			str_repeat('a', 64),
+			false,
+			null,
+			null,
+			time() - 60,
+			$expiresAt,
+			null,
+			null,
+			null,
+			$services
 		);
 	}
 }

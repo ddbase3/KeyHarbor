@@ -8,10 +8,10 @@
  * Authorization and credential subjects follow existing shared contracts.
  *
  * Developed by Daniel Dahme
- * Licensed under GPL-3.0
+ * Licensed under GPL-3.0-or-later
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/keyharbor
  * https://github.com/ddbase3/KeyHarbor
  **********************************************************************/
 
@@ -55,7 +55,14 @@ final class KeyHarborDisplayEndpointsTest extends TestCase {
 	public function testUserJsonListContainsOnlyOwnedCredentialsAndNotSecrets(): void {
 		[$display, $repository, $management] = $this->context('user', ['mode' => 'list']);
 		$management->createForCurrentUser('Visible', '', null, ['example:read']);
-		$management->createForService('not-available', 'Service', '', 'en', null, ['example:read' => ['getEntries']]);
+		$management->createForService(
+			'not-available',
+			'Service',
+			'',
+			'en',
+			null,
+			['example:read' => ['getEntries']]
+		);
 		$body = $this->json($display);
 		self::assertTrue($body['ok']);
 		self::assertCount(1, $body['credentials']);
@@ -73,10 +80,27 @@ final class KeyHarborDisplayEndpointsTest extends TestCase {
 		foreach (['Gamma', 'Alpha', 'Beta'] as $label) {
 			$management->createForCurrentUser($label, '', null, ['example:read']);
 		}
-		$management->createForService('technical', 'Aardvark', '', 'en', null, ['example:read' => ['getEntries']]);
+		$management->createForService(
+			'technical',
+			'Aardvark',
+			'',
+			'en',
+			null,
+			['example:read' => ['getEntries']]
+		);
 		[, , $foreignManagement] = $this->context('user', [], repository: $repository, userId: 99);
 		$foreignManagement->createForCurrentUser('Aardvark foreign owner', '', null, ['example:read']);
-		$query = ['mode' => 'list', 'page' => 2, 'pageSize' => 1, 'sort' => 'label', 'direction' => 'asc', 'status' => 'active', 'search' => 'a', 'owner_user_id' => '999', 'serviceOnly' => true];
+		$query = [
+			'mode' => 'list',
+			'page' => 2,
+			'pageSize' => 1,
+			'sort' => 'label',
+			'direction' => 'asc',
+			'status' => 'active',
+			'search' => 'a',
+			'owner_user_id' => '999',
+			'serviceOnly' => true
+		];
 		[$display] = $this->context('user', $query, repository: $repository, adminAllowed: false);
 		$body = $this->json($display);
 		self::assertTrue($body['ok']);
@@ -88,9 +112,14 @@ final class KeyHarborDisplayEndpointsTest extends TestCase {
 	}
 
 	public function testUserCreateReturnsTokenOnlyInOneTimeResponse(): void {
-		[$display, $repository] = $this->context('user', [
-			'mode' => 'create', 'label' => 'Test access', 'service_ids' => ['example:read']
-		]);
+		[$display, $repository] = $this->context(
+			'user',
+			[
+				'mode' => 'create',
+				'label' => 'Test access',
+				'service_ids' => ['example:read']
+			]
+		);
 		$body = $this->json($display);
 		self::assertTrue($body['ok']);
 		self::assertSame('created', $body['action']);
@@ -103,16 +132,34 @@ final class KeyHarborDisplayEndpointsTest extends TestCase {
 	}
 
 	public function testUserRequestCanUpdateAnOwnedCredential(): void {
-		[$display, $repository, $management] = $this->context('user', [
-			'mode' => 'update', 'label' => 'Changed', 'notification_language' => 'de',
-			'notification_address' => 'notify@example.test', 'service_ids' => ['example:write']
-		]);
-		$credential = $management->createForCurrentUser('Original', '', null, ['example:read'])->getCredential();
-		[$display] = $this->context('user', [
-			'mode' => 'update', 'credential_id' => $credential->getId(),
-			'label' => 'Changed', 'notification_language' => 'de',
-			'notification_address' => 'notify@example.test', 'service_ids' => ['example:write']
-		], repository: $repository);
+		[$display, $repository, $management] = $this->context(
+			'user',
+			[
+				'mode' => 'update',
+				'label' => 'Changed',
+				'notification_language' => 'de',
+				'notification_address' => 'notify@example.test',
+				'service_ids' => ['example:write']
+			]
+		);
+		$credential = $management->createForCurrentUser(
+			'Original',
+			'',
+			null,
+			['example:read']
+		)->getCredential();
+		[$display] = $this->context(
+			'user',
+			[
+				'mode' => 'update',
+				'credential_id' => $credential->getId(),
+				'label' => 'Changed',
+				'notification_language' => 'de',
+				'notification_address' => 'notify@example.test',
+				'service_ids' => ['example:write']
+			],
+			repository: $repository
+		);
 		$body = $this->json($display);
 		self::assertTrue($body['ok']);
 		self::assertSame('updated', $body['action']);
@@ -125,16 +172,37 @@ final class KeyHarborDisplayEndpointsTest extends TestCase {
 		[$display, $repository, $management] = $this->context('user', []);
 		$issued = $management->createForCurrentUser('Rotatable', '', null, ['example:read']);
 		$id = $issued->getCredential()->getId();
-		[$rotation] = $this->context('user', ['mode' => 'rotate', 'credential_id' => $id], repository: $repository);
+		[$rotation] = $this->context(
+			'user',
+			[
+				'mode' => 'rotate',
+				'credential_id' => $id
+			],
+			repository: $repository
+		);
 		$rotated = $this->json($rotation);
 		self::assertTrue($rotated['ok']);
 		self::assertSame('rotated', $rotated['action']);
 		self::assertNotSame($issued->getGeneratedToken()->getToken(), $rotated['token']);
-		[$revocation] = $this->context('user', ['mode' => 'revoke', 'credential_id' => $id], repository: $repository);
+		[$revocation] = $this->context(
+			'user',
+			[
+				'mode' => 'revoke',
+				'credential_id' => $id
+			],
+			repository: $repository
+		);
 		$revoked = $this->json($revocation);
 		self::assertTrue($revoked['ok']);
 		self::assertSame('revoked', $revoked['credential']['status']);
-		[$deletion] = $this->context('user', ['mode' => 'delete', 'credential_id' => $id], repository: $repository);
+		[$deletion] = $this->context(
+			'user',
+			[
+				'mode' => 'delete',
+				'credential_id' => $id
+			],
+			repository: $repository
+		);
 		$deleted = $this->json($deletion);
 		self::assertTrue($deleted['ok']);
 		self::assertSame($id, $deleted['credential_id']);
@@ -149,19 +217,29 @@ final class KeyHarborDisplayEndpointsTest extends TestCase {
 	}
 
 	public function testUserRequestRejectsInvalidServiceIdPayload(): void {
-		[$display, $repository] = $this->context('user', [
-			'mode' => 'create', 'label' => 'Invalid', 'service_ids' => 'example:read'
-		]);
+		[$display, $repository] = $this->context(
+			'user',
+			[
+				'mode' => 'create',
+				'label' => 'Invalid',
+				'service_ids' => 'example:read'
+			]
+		);
 		self::assertSame('invalid_input', $this->json($display)['error_code']);
 		self::assertSame([], $repository->listAll());
 	}
 
 	public function testUserRequestRejectsInvalidExpiryWithoutCreatingCredential(): void {
 		foreach ([false, -1, '2000.5', 'later', []] as $expiresAt) {
-			[$display, $repository] = $this->context('user', [
-				'mode' => 'create', 'label' => 'Invalid', 'expires_at' => $expiresAt,
-				'service_ids' => ['example:read']
-			]);
+			[$display, $repository] = $this->context(
+				'user',
+				[
+					'mode' => 'create',
+					'label' => 'Invalid',
+					'expires_at' => $expiresAt,
+					'service_ids' => ['example:read']
+				]
+			);
 			self::assertSame('invalid_input', $this->json($display)['error_code']);
 			self::assertSame([], $repository->listAll());
 		}
@@ -175,7 +253,14 @@ final class KeyHarborDisplayEndpointsTest extends TestCase {
 	public function testAdminListShowsTechnicalCredentialsWithExplicitSubjects(): void {
 		[$display, $repository, $management] = $this->context('admin', ['mode' => 'list']);
 		$management->createForCurrentUser('User', '', null, ['example:read']);
-		$management->createForService('contourz', 'Service', '', 'en', null, ['example:read' => ['getEntries']]);
+		$management->createForService(
+			'contourz',
+			'Service',
+			'',
+			'en',
+			null,
+			['example:read' => ['getEntries']]
+		);
 		$body = $this->json($display);
 		self::assertTrue($body['ok']);
 		self::assertCount(2, $body['credentials']);
@@ -188,7 +273,14 @@ final class KeyHarborDisplayEndpointsTest extends TestCase {
 	public function testServiceOnlyAdminListExcludesUserCredentials(): void {
 		[$display, $repository, $management] = $this->context('service_admin', ['mode' => 'list']);
 		$management->createForCurrentUser('User', '', null, ['example:read']);
-		$management->createForService('contourz', 'Service', '', 'en', null, ['example:read' => ['getEntries']]);
+		$management->createForService(
+			'contourz',
+			'Service',
+			'',
+			'en',
+			null,
+			['example:read' => ['getEntries']]
+		);
 		$body = $this->json($display);
 		self::assertTrue($body['ok']);
 		self::assertCount(1, $body['credentials']);
@@ -199,9 +291,24 @@ final class KeyHarborDisplayEndpointsTest extends TestCase {
 		[, $repository, $management] = $this->context('admin', []);
 		$management->createForCurrentUser('User credential', '', null, ['example:read']);
 		foreach (['Gamma', 'Alpha', 'Beta'] as $label) {
-			$management->createForService(strtolower($label), $label, '', 'en', null, ['example:read' => ['getEntries']]);
+			$management->createForService(
+				strtolower($label),
+				$label,
+				'',
+				'en',
+				null,
+				['example:read' => ['getEntries']]
+			);
 		}
-		$query = ['mode' => 'list', 'page' => 2, 'pageSize' => 1, 'sort' => 'label', 'direction' => 'asc', 'status' => 'active', 'search' => 'a'];
+		$query = [
+			'mode' => 'list',
+			'page' => 2,
+			'pageSize' => 1,
+			'sort' => 'label',
+			'direction' => 'asc',
+			'status' => 'active',
+			'search' => 'a'
+		];
 		[$servicePage] = $this->context('service_admin', $query, repository: $repository);
 		$body = $this->json($servicePage);
 		self::assertTrue($body['ok']);
@@ -219,11 +326,17 @@ final class KeyHarborDisplayEndpointsTest extends TestCase {
 	}
 
 	public function testAdminCanCreateTechnicalCredentialViaJson(): void {
-		[$display, $repository] = $this->context('admin', [
-			'mode' => 'create_service', 'subject_id' => 'contourz', 'label' => 'Integration',
-			'notification_address' => 'notify@example.test', 'notification_language' => 'en',
-			'operation_grants' => ['example:read' => ['getEntries']]
-		]);
+		[$display, $repository] = $this->context(
+			'admin',
+			[
+				'mode' => 'create_service',
+				'subject_id' => 'contourz',
+				'label' => 'Integration',
+				'notification_address' => 'notify@example.test',
+				'notification_language' => 'en',
+				'operation_grants' => ['example:read' => ['getEntries']]
+			]
+		);
 		$body = $this->json($display);
 		self::assertTrue($body['ok']);
 		self::assertSame('created', $body['action']);
@@ -235,31 +348,49 @@ final class KeyHarborDisplayEndpointsTest extends TestCase {
 	}
 
 	public function testAdminRequestRejectsOperationGrantsAsList(): void {
-		foreach ([[['getEntries']], ['example:read' => 'getEntries'], ['example:read' => ['getEntries' => true]]] as $grants) {
-			[$display, $repository] = $this->context('admin', [
-				'mode' => 'create_service', 'subject_id' => 'contourz', 'label' => 'Invalid',
-				'operation_grants' => $grants
-			]);
+		foreach ([
+			[['getEntries']],
+			['example:read' => 'getEntries'],
+			['example:read' => ['getEntries' => true]]
+		] as $grants) {
+			[$display, $repository] = $this->context(
+				'admin',
+				[
+					'mode' => 'create_service',
+					'subject_id' => 'contourz',
+					'label' => 'Invalid',
+					'operation_grants' => $grants
+				]
+			);
 			self::assertSame('invalid_input', $this->json($display)['error_code']);
 			self::assertSame([], $repository->listAll());
 		}
 	}
 
 	public function testAdminRequestRejectsResourceConstraintsAsList(): void {
-		[$display, $repository] = $this->context('admin', [
-			'mode' => 'create_service', 'subject_id' => 'contourz', 'label' => 'Invalid',
-			'operation_grants' => ['example:read' => ['getEntries']],
-			'resource_constraints' => [['name' => 'other']]
-		]);
+		[$display, $repository] = $this->context(
+			'admin',
+			[
+				'mode' => 'create_service',
+				'subject_id' => 'contourz',
+				'label' => 'Invalid',
+				'operation_grants' => ['example:read' => ['getEntries']],
+				'resource_constraints' => [['name' => 'other']]
+			]
+		);
 		self::assertSame('invalid_input', $this->json($display)['error_code']);
 		self::assertSame([], $repository->listAll());
 	}
 
 	public function testAdminRequestRejectsMalformedExpiry(): void {
-		[$display] = $this->context('admin', [
-			'mode' => 'create_service', 'expires_at' => 'tomorrow',
-			'operation_grants' => ['example:read' => ['getEntries']]
-		]);
+		[$display] = $this->context(
+			'admin',
+			[
+				'mode' => 'create_service',
+				'expires_at' => 'tomorrow',
+				'operation_grants' => ['example:read' => ['getEntries']]
+			]
+		);
 		self::assertSame('invalid_input', $this->json($display)['error_code']);
 	}
 
@@ -288,17 +419,25 @@ final class KeyHarborDisplayEndpointsTest extends TestCase {
 				[$display] = $this->context($type, ['mode' => 'list'], headers: $headers);
 				$body = $this->json($display);
 				self::assertFalse($body['ok']);
-				self::assertSame($type === 'encryption' ? 'validation' : 'invalid_input', $body['error_code']);
+				self::assertSame(
+					$type === 'encryption' ? 'validation' : 'invalid_input',
+					$body['error_code']
+				);
 			}
 		}
 	}
 
 	public function testEncryptionListReturnsProfileMethodsAndTotal(): void {
 		[$display, $repository, $management, $encryption] = $this->context('encryption', ['mode' => 'list']);
-		$encryption->saveProfileForAdmin([
-			'id' => 'profile-a', 'label' => 'Example', 'method' => 'test-method',
-			'key_id' => 'key-a', 'keys' => [['id' => 'key-a', 'mode' => 'env', 'name' => 'SECRET']]
-		]);
+		$encryption->saveProfileForAdmin(
+			[
+				'id' => 'profile-a',
+				'label' => 'Example',
+				'method' => 'test-method',
+				'key_id' => 'key-a',
+				'keys' => [['id' => 'key-a', 'mode' => 'env', 'name' => 'SECRET']]
+			]
+		);
 		$body = $this->json($display);
 		self::assertTrue($body['ok']);
 		self::assertSame(['test-method'], $body['methods']);
@@ -309,26 +448,53 @@ final class KeyHarborDisplayEndpointsTest extends TestCase {
 	}
 
 	public function testEncryptionListRejectsInvalidQueryAndRemovesAssignmentOperation(): void {
-		foreach ([['page' => 0], ['pageSize' => 201], ['search' => []], ['sort' => 'secret'], ['direction' => 'invalid']] as $invalid) {
+		foreach ([
+			['page' => 0],
+			['pageSize' => 201],
+			['search' => []],
+			['sort' => 'secret'],
+			['direction' => 'invalid']
+		] as $invalid) {
 			[$display] = $this->context('encryption', ['mode' => 'list'] + $invalid);
 			self::assertSame('validation', $this->json($display)['error_code']);
 		}
-		[$display, , , , $store] = $this->context('encryption', ['mode' => 'assign', 'target_id' => 'example:store', 'profile_id' => 'profile-a']);
+		[$display, , , , $store] = $this->context(
+			'encryption',
+			[
+				'mode' => 'assign',
+				'target_id' => 'example:store',
+				'profile_id' => 'profile-a'
+			]
+		);
 		self::assertSame('validation', $this->json($display)['error_code']);
 		self::assertSame([], $store->getGroup('keyharbor_encryption_targets'));
 	}
 
 	public function testEncryptionSaveAndRotateReturnOnlyPublicIdentifiers(): void {
-		[$display, $repository, $management, $encryption, $store] = $this->context('encryption', [
-			'mode' => 'save', 'profile' => [
-				'id' => 'profile-a', 'label' => 'Fixed', 'method' => 'test-method',
-				'key_id' => '', 'keys' => []
+		[$display, $repository, $management, $encryption, $store] = $this->context(
+			'encryption',
+			[
+				'mode' => 'save',
+				'profile' => [
+					'id' => 'profile-a',
+					'label' => 'Fixed',
+					'method' => 'test-method',
+					'key_id' => '',
+					'keys' => []
+				]
 			]
-		]);
+		);
 		self::assertSame(['ok' => true], $this->json($display));
 		$old = $store->get('keyharbor_encryption_profiles', 'profile-a');
 		self::assertCount(1, $old['keys']);
-		[$rotate] = $this->context('encryption', ['mode' => 'rotate', 'profile_id' => 'profile-a'], settings: $store);
+		[$rotate] = $this->context(
+			'encryption',
+			[
+				'mode' => 'rotate',
+				'profile_id' => 'profile-a'
+			],
+			settings: $store
+		);
 		$body = $this->json($rotate);
 		self::assertTrue($body['ok']);
 		self::assertMatchesRegularExpression('/^key-[0-9a-f]{24}$/', $body['key_id']);
@@ -339,19 +505,34 @@ final class KeyHarborDisplayEndpointsTest extends TestCase {
 
 
 	public function testEncryptionSaveRejectsMissingProfileAndUnsupportedMode(): void {
-		foreach ([['mode' => 'save'], ['mode' => 'save', 'profile' => 'invalid'], ['mode' => 'delete'], ['mode' => 'assign']] as $body) {
+		foreach ([
+			['mode' => 'save'],
+			[
+				'mode' => 'save',
+				'profile' => 'invalid'
+			],
+			['mode' => 'delete'],
+			['mode' => 'assign']
+		] as $body) {
 			[$display] = $this->context('encryption', $body);
 			self::assertSame('validation', $this->json($display)['error_code']);
 		}
 	}
 
 	public function testEncryptionValidationReasonIsPreserved(): void {
-		[$display] = $this->context('encryption', [
-			'mode' => 'save', 'profile' => [
-				'id' => 'INVALID', 'label' => 'Invalid', 'method' => 'test-method',
-				'key_id' => 'key-a', 'keys' => [['id' => 'key-a', 'mode' => 'env', 'name' => 'SECRET']]
+		[$display] = $this->context(
+			'encryption',
+			[
+				'mode' => 'save',
+				'profile' => [
+					'id' => 'INVALID',
+					'label' => 'Invalid',
+					'method' => 'test-method',
+					'key_id' => 'key-a',
+					'keys' => [['id' => 'key-a', 'mode' => 'env', 'name' => 'SECRET']]
+				]
 			]
-		]);
+		);
 		$body = $this->json($display);
 		self::assertFalse($body['ok']);
 		self::assertSame('validation', $body['error_code']);
@@ -364,12 +545,20 @@ final class KeyHarborDisplayEndpointsTest extends TestCase {
 	}
 
 	public function testEncryptionMissingMasterKeyReturnsConfigurationErrorWithoutDetails(): void {
-		[$display, $repository, $management, $encryption, $store] = $this->context('encryption', [
-			'mode' => 'save', 'profile' => [
-				'id' => 'profile-a', 'label' => 'Fixed', 'method' => 'test-method',
-				'key_id' => '', 'keys' => []
-			]
-		], masterKeyConfigured: false);
+		[$display, $repository, $management, $encryption, $store] = $this->context(
+			'encryption',
+			[
+				'mode' => 'save',
+				'profile' => [
+					'id' => 'profile-a',
+					'label' => 'Fixed',
+					'method' => 'test-method',
+					'key_id' => '',
+					'keys' => []
+				]
+			],
+			masterKeyConfigured: false
+		);
 		$body = $this->json($display);
 		self::assertFalse($body['ok']);
 		self::assertSame('hmac_configuration', $body['error_code']);
@@ -393,12 +582,26 @@ final class KeyHarborDisplayEndpointsTest extends TestCase {
 
 	public function testAdminJsonUpdatesTechnicalCredentialWithoutExposingToken(): void {
 		[$display, $repository, $management] = $this->context('admin', ['mode' => 'list']);
-		$original = $management->createForService('contourz', 'Original', '', 'en', null, ['example:read' => ['getEntries']])->getCredential();
-		[$update] = $this->context('admin', [
-			'mode' => 'update_service', 'credential_id' => $original->getId(),
-			'label' => 'Revised', 'notification_address' => 'notify@example.test',
-			'notification_language' => 'de', 'operation_grants' => ['example:read' => ['getEntry']]
-		], repository: $repository);
+		$original = $management->createForService(
+			'contourz',
+			'Original',
+			'',
+			'en',
+			null,
+			['example:read' => ['getEntries']]
+		)->getCredential();
+		[$update] = $this->context(
+			'admin',
+			[
+				'mode' => 'update_service',
+				'credential_id' => $original->getId(),
+				'label' => 'Revised',
+				'notification_address' => 'notify@example.test',
+				'notification_language' => 'de',
+				'operation_grants' => ['example:read' => ['getEntry']]
+			],
+			repository: $repository
+		);
 		$body = $this->json($update);
 		self::assertTrue($body['ok']);
 		self::assertSame('updated', $body['action']);
@@ -410,26 +613,68 @@ final class KeyHarborDisplayEndpointsTest extends TestCase {
 
 	public function testAdminJsonRotatesRevokesAndDeletesTechnicalCredential(): void {
 		[$display, $repository, $management] = $this->context('admin', ['mode' => 'list']);
-		$issued = $management->createForService('contourz', 'Service', '', 'en', null, ['example:read' => ['getEntries']]);
+		$issued = $management->createForService(
+			'contourz',
+			'Service',
+			'',
+			'en',
+			null,
+			['example:read' => ['getEntries']]
+		);
 		$id = $issued->getCredential()->getId();
-		[$rotate] = $this->context('service_admin', ['mode' => 'rotate_service', 'credential_id' => $id], repository: $repository);
+		[$rotate] = $this->context(
+			'service_admin',
+			[
+				'mode' => 'rotate_service',
+				'credential_id' => $id
+			],
+			repository: $repository
+		);
 		$rotated = $this->json($rotate);
 		self::assertTrue($rotated['ok']);
 		self::assertSame('rotated', $rotated['action']);
 		self::assertNotSame($issued->getGeneratedToken()->getToken(), $rotated['token']);
-		[$revoke] = $this->context('service_admin', ['mode' => 'revoke', 'credential_id' => $id], repository: $repository);
+		[$revoke] = $this->context(
+			'service_admin',
+			[
+				'mode' => 'revoke',
+				'credential_id' => $id
+			],
+			repository: $repository
+		);
 		$revoked = $this->json($revoke);
 		self::assertTrue($revoked['ok']);
 		self::assertSame('revoked', $revoked['credential']['status']);
-		[$delete] = $this->context('service_admin', ['mode' => 'delete', 'credential_id' => $id], repository: $repository);
+		[$delete] = $this->context(
+			'service_admin',
+			[
+				'mode' => 'delete',
+				'credential_id' => $id
+			],
+			repository: $repository
+		);
 		self::assertSame('deleted', $this->json($delete)['action']);
 		self::assertNull($repository->getById($id));
 	}
 
 	public function testAdminCannotDeleteUnrevokedCredentialFromJson(): void {
 		[$display, $repository, $management] = $this->context('admin', ['mode' => 'list']);
-		$credential = $management->createForService('contourz', 'Active', '', 'en', null, ['example:read' => ['getEntries']])->getCredential();
-		[$delete] = $this->context('admin', ['mode' => 'delete', 'credential_id' => $credential->getId()], repository: $repository);
+		$credential = $management->createForService(
+			'contourz',
+			'Active',
+			'',
+			'en',
+			null,
+			['example:read' => ['getEntries']]
+		)->getCredential();
+		[$delete] = $this->context(
+			'admin',
+			[
+				'mode' => 'delete',
+				'credential_id' => $credential->getId()
+			],
+			repository: $repository
+		);
 		$body = $this->json($delete);
 		self::assertFalse($body['ok']);
 		self::assertSame('not_revoked', $body['error_code']);
@@ -438,11 +683,24 @@ final class KeyHarborDisplayEndpointsTest extends TestCase {
 
 	public function testUserJsonRejectsTechnicalCredentialModification(): void {
 		[$display, $repository, $management] = $this->context('admin', ['mode' => 'list']);
-		$credential = $management->createForService('contourz', 'Service', '', 'en', null, ['example:read' => ['getEntries']])->getCredential();
-		[$update] = $this->context('user', [
-			'mode' => 'update', 'credential_id' => $credential->getId(),
-			'label' => 'Unauthorized', 'service_ids' => ['example:read']
-		], repository: $repository);
+		$credential = $management->createForService(
+			'contourz',
+			'Service',
+			'',
+			'en',
+			null,
+			['example:read' => ['getEntries']]
+		)->getCredential();
+		[$update] = $this->context(
+			'user',
+			[
+				'mode' => 'update',
+				'credential_id' => $credential->getId(),
+				'label' => 'Unauthorized',
+				'service_ids' => ['example:read']
+			],
+			repository: $repository
+		);
 		$body = $this->json($update);
 		self::assertFalse($body['ok']);
 		self::assertSame('not_found', $body['error_code']);
@@ -452,9 +710,14 @@ final class KeyHarborDisplayEndpointsTest extends TestCase {
 	public function testServiceAdminHtmlReceivesDistinctDisplayMode(): void {
 		[$display, , , , , $view] = $this->context('service_admin', []);
 		$assigned = [];
-		$view->method('assign')->willReturnCallback(static function(string $key, mixed $value) use (&$assigned): void {
+		$view->method('assign')->willReturnCallback(
+			static function(
+				string $key,
+				mixed $value
+			) use (&$assigned): void {
 			$assigned[$key] = $value;
-		});
+		}
+		);
 		self::assertSame('<section>test</section>', $display->getOutput('html'));
 		self::assertTrue($assigned['serviceOnly']);
 		self::assertSame('/api', $assigned['service']);
@@ -463,26 +726,46 @@ final class KeyHarborDisplayEndpointsTest extends TestCase {
 	}
 
 	public function testUserHtmlRequiresLoginAndProvidesLocalizedError(): void {
-		[$display, , , , , $view] = $this->context('user', [], authenticated: false, translations: [
-			'error_not_authenticated' => 'Please sign in'
-		]);
+		[$display, , , , , $view] = $this->context(
+			'user',
+			[],
+			authenticated: false,
+			translations: [
+				'error_not_authenticated' => 'Please sign in'
+			]
+		);
 		$assigned = [];
-		$view->method('assign')->willReturnCallback(static function(string $key, mixed $value) use (&$assigned): void {
+		$view->method('assign')->willReturnCallback(
+			static function(
+				string $key,
+				mixed $value
+			) use (&$assigned): void {
 			$assigned[$key] = $value;
-		});
+		}
+		);
 		self::assertSame('<section>test</section>', $display->getOutput('html'));
 		self::assertSame('Please sign in', $assigned['error']);
 		self::assertSame([], $assigned['profile']);
 	}
 
 	public function testAdminHtmlRequiresNativeAdministratorAndKeepsLocalizedError(): void {
-		[$display, , , , , $view] = $this->context('admin', [], adminAllowed: false, translations: [
-			'error_access_denied' => 'Administrator rights required'
-		]);
+		[$display, , , , , $view] = $this->context(
+			'admin',
+			[],
+			adminAllowed: false,
+			translations: [
+				'error_access_denied' => 'Administrator rights required'
+			]
+		);
 		$assigned = [];
-		$view->method('assign')->willReturnCallback(static function(string $key, mixed $value) use (&$assigned): void {
+		$view->method('assign')->willReturnCallback(
+			static function(
+				string $key,
+				mixed $value
+			) use (&$assigned): void {
 			$assigned[$key] = $value;
-		});
+		}
+		);
 		self::assertSame('<section>test</section>', $display->getOutput('html'));
 		self::assertSame('Administrator rights required', $assigned['error']);
 		self::assertFalse($assigned['serviceOnly']);
@@ -491,9 +774,14 @@ final class KeyHarborDisplayEndpointsTest extends TestCase {
 	public function testEncryptionHtmlReportsDeniedSystemAdministrator(): void {
 		[$display, , , , , $view] = $this->context('encryption', [], adminAllowed: false);
 		$assigned = [];
-		$view->method('assign')->willReturnCallback(static function(string $key, mixed $value) use (&$assigned): void {
+		$view->method('assign')->willReturnCallback(
+			static function(
+				string $key,
+				mixed $value
+			) use (&$assigned): void {
 			$assigned[$key] = $value;
-		});
+		}
+		);
 		self::assertSame('<section>test</section>', $display->getOutput('html'));
 		self::assertSame('access_denied', $assigned['errorCode']);
 		self::assertSame('/plugin/ClientStack/assets/modulargrid/index.js', $assigned['gridJsUrl']);
@@ -532,7 +820,14 @@ final class KeyHarborDisplayEndpointsTest extends TestCase {
 		foreach ($names as $type => $name) {
 			[$display] = $this->context($type, ['mode' => 'list']);
 			self::assertSame($name, $display::getName());
-			self::assertNull($display->setData(['mode' => 'delete', 'credential_id' => 'not-request-data']));
+			self::assertNull(
+				$display->setData(
+					[
+						'mode' => 'delete',
+						'credential_id' => 'not-request-data'
+					]
+				)
+			);
 			self::assertTrue($this->json($display)['ok']);
 		}
 	}
@@ -563,27 +858,46 @@ final class KeyHarborDisplayEndpointsTest extends TestCase {
 			self::assertFalse($body['ok']);
 			self::assertSame('internal_error', $body['error_code']);
 			self::assertMatchesRegularExpression('/^[a-f0-9]{12}$/D', $body['error_id']);
-			self::assertStringNotContainsString('private authorization backend unavailable', json_encode($body, JSON_THROW_ON_ERROR));
+			self::assertStringNotContainsString(
+				'private authorization backend unavailable',
+				json_encode(
+					$body,
+					JSON_THROW_ON_ERROR
+				)
+			);
 		}
 	}
 
 	public function testUnexpectedAuthorizationFailureRendersLocalizedHtmlWithoutExposingDetails(): void {
 		foreach (['user', 'admin', 'service_admin', 'encryption'] as $type) {
 			[$display, , , , , $view] = $this->context(
-				$type, [], throwOnAdminCheck: true,
+				$type,
+				[],
+				throwOnAdminCheck: true,
 				translations: ['unavailable_error' => 'Administration temporarily unavailable']
 			);
 			$assigned = [];
-			$view->method('assign')->willReturnCallback(static function(string $key, mixed $value) use (&$assigned): void {
+			$view->method('assign')->willReturnCallback(
+				static function(
+					string $key,
+					mixed $value
+				) use (&$assigned): void {
 				$assigned[$key] = $value;
-			});
+			}
+			);
 			self::assertSame('<section>test</section>', $display->getOutput('html'));
 			if ($type === 'encryption') {
 				self::assertSame('unavailable', $assigned['errorCode']);
 			} else {
 				self::assertSame('Administration temporarily unavailable', $assigned['error']);
 			}
-			self::assertStringNotContainsString('private authorization backend unavailable', json_encode($assigned, JSON_THROW_ON_ERROR));
+			self::assertStringNotContainsString(
+				'private authorization backend unavailable',
+				json_encode(
+					$assigned,
+					JSON_THROW_ON_ERROR
+				)
+			);
 		}
 	}
 
@@ -603,22 +917,41 @@ final class KeyHarborDisplayEndpointsTest extends TestCase {
 
 	public function testAdminUpdateRejectsMalformedGrantsWithoutChangingCredential(): void {
 		[$display, $repository, $management] = $this->context('admin', ['mode' => 'list']);
-		$credential = $management->createForService('integration', 'Original', '', 'en', null, [
-			'example:read' => ['getEntries']
-		])->getCredential();
-		[$invalid] = $this->context('admin', [
-			'mode' => 'update_service', 'credential_id' => $credential->getId(),
-			'label' => 'Changed', 'operation_grants' => [['getEntries']]
-		], repository: $repository);
+		$credential = $management->createForService(
+			'integration',
+			'Original',
+			'',
+			'en',
+			null,
+			[
+				'example:read' => ['getEntries']
+			]
+		)->getCredential();
+		[$invalid] = $this->context(
+			'admin',
+			[
+				'mode' => 'update_service',
+				'credential_id' => $credential->getId(),
+				'label' => 'Changed',
+				'operation_grants' => [['getEntries']]
+			],
+			repository: $repository
+		);
 		self::assertSame('invalid_input', $this->json($invalid)['error_code']);
 		self::assertSame('Original', $repository->getById($credential->getId())?->getLabel());
 	}
 
 	public function testHmacUserCreationWithoutMasterKeyReturnsHmacConfigurationError(): void {
-		[$display, $repository] = $this->context('user', [
-			'mode' => 'create', 'label' => 'HMAC credential',
-			'authentication_mode' => 'hmac', 'service_ids' => ['example:read']
-		], masterKeyConfigured: false);
+		[$display, $repository] = $this->context(
+			'user',
+			[
+				'mode' => 'create',
+				'label' => 'HMAC credential',
+				'authentication_mode' => 'hmac',
+				'service_ids' => ['example:read']
+			],
+			masterKeyConfigured: false
+		);
 		$body = $this->json($display);
 		self::assertFalse($body['ok']);
 		self::assertSame('hmac_configuration', $body['error_code']);
@@ -626,10 +959,16 @@ final class KeyHarborDisplayEndpointsTest extends TestCase {
 	}
 
 	public function testAdminCreationWithoutMasterKeyFailsClosedAndDoesNotPersist(): void {
-		[$display, $repository] = $this->context('admin', [
-			'mode' => 'create_service', 'subject_id' => 'integration', 'label' => 'Technical',
-			'operation_grants' => ['example:read' => ['getEntries']]
-		], masterKeyConfigured: false);
+		[$display, $repository] = $this->context(
+			'admin',
+			[
+				'mode' => 'create_service',
+				'subject_id' => 'integration',
+				'label' => 'Technical',
+				'operation_grants' => ['example:read' => ['getEntries']]
+			],
+			masterKeyConfigured: false
+		);
 		$body = $this->json($display);
 		self::assertFalse($body['ok']);
 		self::assertSame('internal_error', $body['error_code']);
@@ -639,11 +978,21 @@ final class KeyHarborDisplayEndpointsTest extends TestCase {
 
 	public function testUserJsonDetectsExpiredCredentialsWithoutDisclosingStoredSecrets(): void {
 		[$display, $repository, $management] = $this->context('user', ['mode' => 'list']);
-		$credential = $management->createForCurrentUser('Expiring', '', null, ['example:read'])->getCredential();
-		$repository->update($credential->withManagementData(
-			$credential->getLabel(), $credential->getNotificationAddress(), $credential->getNotificationLanguage(),
-			time() - 30, $credential->getServiceIds()
-		));
+		$credential = $management->createForCurrentUser(
+			'Expiring',
+			'',
+			null,
+			['example:read']
+		)->getCredential();
+		$repository->update(
+			$credential->withManagementData(
+				$credential->getLabel(),
+				$credential->getNotificationAddress(),
+				$credential->getNotificationLanguage(),
+				time() - 30,
+				$credential->getServiceIds()
+			)
+		);
 		$body = $this->json($display);
 		self::assertTrue($body['ok']);
 		self::assertSame('expired', $body['credentials'][0]['status']);
@@ -653,13 +1002,25 @@ final class KeyHarborDisplayEndpointsTest extends TestCase {
 
 	public function testAdminJsonDetectsExpiredServiceCredentialsWithoutLosingPrincipal(): void {
 		[$display, $repository, $management] = $this->context('admin', ['mode' => 'list']);
-		$credential = $management->createForService('integration', 'Expiring', '', 'en', null, [
-			'example:read' => ['getEntries']
-		])->getCredential();
-		$repository->update($credential->withManagementData(
-			$credential->getLabel(), $credential->getNotificationAddress(), $credential->getNotificationLanguage(),
-			time() - 30, $credential->getServiceIds()
-		));
+		$credential = $management->createForService(
+			'integration',
+			'Expiring',
+			'',
+			'en',
+			null,
+			[
+				'example:read' => ['getEntries']
+			]
+		)->getCredential();
+		$repository->update(
+			$credential->withManagementData(
+				$credential->getLabel(),
+				$credential->getNotificationAddress(),
+				$credential->getNotificationLanguage(),
+				time() - 30,
+				$credential->getServiceIds()
+			)
+		);
 		$body = $this->json($display);
 		self::assertTrue($body['ok']);
 		self::assertSame('expired', $body['credentials'][0]['status']);
@@ -669,24 +1030,42 @@ final class KeyHarborDisplayEndpointsTest extends TestCase {
 	}
 
 	public function testUserCreateRejectsUnknownAuthenticationModeWithoutPersisting(): void {
-		[$display, $repository] = $this->context('user', [
-			'mode' => 'create', 'label' => 'Invalid mode',
-			'authentication_mode' => 'password', 'service_ids' => ['example:read']
-		]);
+		[$display, $repository] = $this->context(
+			'user',
+			[
+				'mode' => 'create',
+				'label' => 'Invalid mode',
+				'authentication_mode' => 'password',
+				'service_ids' => ['example:read']
+			]
+		);
 		self::assertSame('invalid_input', $this->json($display)['error_code']);
 		self::assertSame([], $repository->listAll());
 	}
 
 	public function testAdminUpdateRejectsMalformedResourceConstraintsWithoutMutation(): void {
 		[$display, $repository, $management] = $this->context('admin', ['mode' => 'list']);
-		$credential = $management->createForService('integration', 'Original', '', 'en', null, [
-			'example:read' => ['getEntries']
-		])->getCredential();
-		[$invalid] = $this->context('admin', [
-			'mode' => 'update_service', 'credential_id' => $credential->getId(),
-			'label' => 'Changed', 'operation_grants' => ['example:read' => ['getEntries']],
-			'resource_constraints' => 'unexpected'
-		], repository: $repository);
+		$credential = $management->createForService(
+			'integration',
+			'Original',
+			'',
+			'en',
+			null,
+			[
+				'example:read' => ['getEntries']
+			]
+		)->getCredential();
+		[$invalid] = $this->context(
+			'admin',
+			[
+				'mode' => 'update_service',
+				'credential_id' => $credential->getId(),
+				'label' => 'Changed',
+				'operation_grants' => ['example:read' => ['getEntries']],
+				'resource_constraints' => 'unexpected'
+			],
+			repository: $repository
+		);
 		self::assertSame('invalid_input', $this->json($invalid)['error_code']);
 		self::assertSame('Original', $repository->getById($credential->getId())?->getLabel());
 	}
@@ -702,42 +1081,77 @@ final class KeyHarborDisplayEndpointsTest extends TestCase {
 	public function testUnexpectedAdminJsonFailureRecordsReferenceWithoutLeakingCauseToClient(): void {
 		[$display, , , , , , $logger] = $this->context('admin', ['mode' => 'list'], throwOnAdminCheck: true);
 		$entries = [];
-		$logger->method('error')->willReturnCallback(static function(string $message, array $context) use (&$entries): void {
+		$logger->method('error')->willReturnCallback(
+			static function(
+				string $message,
+				array $context
+			) use (&$entries): void {
 			$entries[] = ['message' => $message, 'context' => $context];
-		});
+		}
+		);
 		$body = $this->json($display);
 		self::assertSame('internal_error', $body['error_code']);
 		self::assertCount(1, $entries);
 		self::assertSame(['scope' => 'keyharbor'], $entries[0]['context']);
 		self::assertStringContainsString('Reference: ' . $body['error_id'], $entries[0]['message']);
-		self::assertStringContainsString('RuntimeException: private authorization backend unavailable', $entries[0]['message']);
+		self::assertStringContainsString(
+			'RuntimeException: private authorization backend unavailable',
+			$entries[0]['message']
+		);
 		self::assertStringContainsString('LogicException: internal upstream failure', $entries[0]['message']);
-		self::assertStringNotContainsString('internal upstream failure', json_encode($body, JSON_THROW_ON_ERROR));
+		self::assertStringNotContainsString(
+			'internal upstream failure',
+			json_encode(
+				$body,
+				JSON_THROW_ON_ERROR
+			)
+		);
 	}
 
 	public function testUnexpectedUserJsonFailureRecordsReferenceWithoutLeakingCauseToClient(): void {
 		[$display, , , , , , $logger] = $this->context('user', ['mode' => 'list'], throwOnAdminCheck: true);
 		$entries = [];
-		$logger->method('error')->willReturnCallback(static function(string $message, array $context) use (&$entries): void {
+		$logger->method('error')->willReturnCallback(
+			static function(
+				string $message,
+				array $context
+			) use (&$entries): void {
 			$entries[] = ['message' => $message, 'context' => $context];
-		});
+		}
+		);
 		$body = $this->json($display);
 		self::assertSame('internal_error', $body['error_code']);
 		self::assertCount(1, $entries);
 		self::assertSame(['scope' => 'keyharbor'], $entries[0]['context']);
 		self::assertStringContainsString('Reference: ' . $body['error_id'], $entries[0]['message']);
 		self::assertStringContainsString('LogicException: internal upstream failure', $entries[0]['message']);
-		self::assertStringNotContainsString('private authorization backend unavailable', json_encode($body, JSON_THROW_ON_ERROR));
+		self::assertStringNotContainsString(
+			'private authorization backend unavailable',
+			json_encode(
+				$body,
+				JSON_THROW_ON_ERROR
+			)
+		);
 	}
 
 	public function testAdminHtmlMissingReasonTranslationUsesGenericRequestFailedText(): void {
-		[$display, , , , , $view] = $this->context('admin', [], adminAllowed: false, translations: [
-			'request_failed' => 'Permission check denied'
-		]);
+		[$display, , , , , $view] = $this->context(
+			'admin',
+			[],
+			adminAllowed: false,
+			translations: [
+				'request_failed' => 'Permission check denied'
+			]
+		);
 		$assigned = [];
-		$view->method('assign')->willReturnCallback(static function(string $key, mixed $value) use (&$assigned): void {
+		$view->method('assign')->willReturnCallback(
+			static function(
+				string $key,
+				mixed $value
+			) use (&$assigned): void {
 			$assigned[$key] = $value;
-		});
+		}
+		);
 		self::assertSame('<section>test</section>', $display->getOutput('html'));
 		self::assertSame('Permission check denied', $assigned['error']);
 	}
@@ -745,9 +1159,14 @@ final class KeyHarborDisplayEndpointsTest extends TestCase {
 	public function testUserHtmlMissingErrorTranslationUsesTheDomainFailureMessage(): void {
 		[$display, , , , , $view] = $this->context('user', [], authenticated: false);
 		$assigned = [];
-		$view->method('assign')->willReturnCallback(static function(string $key, mixed $value) use (&$assigned): void {
+		$view->method('assign')->willReturnCallback(
+			static function(
+				string $key,
+				mixed $value
+			) use (&$assigned): void {
 			$assigned[$key] = $value;
-		});
+		}
+		);
 		self::assertSame('<section>test</section>', $display->getOutput('html'));
 		self::assertSame('An authenticated user is required.', $assigned['error']);
 	}
@@ -756,12 +1175,22 @@ final class KeyHarborDisplayEndpointsTest extends TestCase {
 		[$display, , , , , $view, $logger] = $this->context('encryption', [], throwOnAdminCheck: true);
 		$assigned = [];
 		$entries = [];
-		$view->method('assign')->willReturnCallback(static function(string $key, mixed $value) use (&$assigned): void {
+		$view->method('assign')->willReturnCallback(
+			static function(
+				string $key,
+				mixed $value
+			) use (&$assigned): void {
 			$assigned[$key] = $value;
-		});
-		$logger->method('error')->willReturnCallback(static function(string $message, array $context) use (&$entries): void {
+		}
+		);
+		$logger->method('error')->willReturnCallback(
+			static function(
+				string $message,
+				array $context
+			) use (&$entries): void {
 			$entries[] = [$message, $context];
-		});
+		}
+		);
 		self::assertSame('<section>test</section>', $display->getOutput('html'));
 		self::assertSame('unavailable', $assigned['errorCode']);
 		self::assertCount(1, $entries);
@@ -770,20 +1199,45 @@ final class KeyHarborDisplayEndpointsTest extends TestCase {
 	}
 
 	public function testEncryptionJsonUnexpectedFailureIsLoggedUnderItsErrorReference(): void {
-		[$display, , , , , , $logger] = $this->context('encryption', ['mode' => 'list'], throwOnAdminCheck: true);
+		[
+			$display,
+			,
+			,
+			,
+			,
+			,
+			$logger
+		] = $this->context(
+			'encryption',
+			['mode' => 'list'],
+			throwOnAdminCheck: true
+		);
 		$entries = [];
-		$logger->method('error')->willReturnCallback(static function(string $message, array $context) use (&$entries): void {
+		$logger->method('error')->willReturnCallback(
+			static function(
+				string $message,
+				array $context
+			) use (&$entries): void {
 			$entries[] = [$message, $context];
-		});
+		}
+		);
 		$body = $this->json($display);
 		self::assertSame('internal_error', $body['error_code']);
 		self::assertCount(1, $entries);
 		self::assertSame($body['error_id'], $entries[0][1]['error_id']);
 		self::assertSame('keyharbor', $entries[0][1]['scope']);
-		self::assertStringNotContainsString('internal upstream failure', json_encode($body, JSON_THROW_ON_ERROR));
+		self::assertStringNotContainsString(
+			'internal upstream failure',
+			json_encode(
+				$body,
+				JSON_THROW_ON_ERROR
+			)
+		);
 	}
 
-	/** @return array<string,mixed> */
+	/**
+	 * @return array<string,mixed>
+	 */
 	private function json(object $display, string $format = 'json'): array {
 		$result = json_decode($display->getOutput($format), true, 512, JSON_THROW_ON_ERROR);
 		self::assertIsArray($result);
@@ -810,13 +1264,21 @@ final class KeyHarborDisplayEndpointsTest extends TestCase {
 		bool $throwOnAdminCheck = false,
 		int $userId = 42
 	): array {
-		$headers = array_merge([
-			'REQUEST_METHOD' => 'POST',
-			'HTTP_X_REQUESTED_WITH' => 'XMLHttpRequest',
-			'CONTENT_TYPE' => 'application/json; charset=utf-8'
-		], $headers);
+		$headers = array_merge(
+			[
+				'REQUEST_METHOD' => 'POST',
+				'HTTP_X_REQUESTED_WITH' => 'XMLHttpRequest',
+				'CONTENT_TYPE' => 'application/json; charset=utf-8'
+			],
+			$headers
+		);
 		$request = $this->createStub(IRequest::class);
-		$request->method('server')->willReturnCallback(static fn(string $key, mixed $default = null): mixed => $headers[$key] ?? $default);
+		$request->method('server')->willReturnCallback(
+			static fn(
+				string $key,
+				mixed $default = null
+			): mixed => $headers[$key] ?? $default
+		);
 		$request->method('getJsonBody')->willReturn($body);
 		$view = $this->createStub(IMvcView::class);
 		$view->method('getBricks')->willReturn($translations);
@@ -834,16 +1296,22 @@ final class KeyHarborDisplayEndpointsTest extends TestCase {
 			'service_admin' => KeyharborserviceadminSettingsTab::getName(),
 			'encryption' => EncryptionprofilesSettingsTab::getName()
 		};
-		$authorization->method('decide')->willReturnCallback(static function(AuthorizationRequest $request) use ($adminAllowed, $featureAllowed, $feature, $throwOnAdminCheck): AuthorizationDecision {
+		$authorization->method('decide')->willReturnCallback(
+			static function(AuthorizationRequest $request) use ($adminAllowed, $featureAllowed, $feature, $throwOnAdminCheck): AuthorizationDecision {
 			if ($request->permission->scope === 'system' && $request->permission->permission === 'admin') {
-				if ($throwOnAdminCheck) throw new \RuntimeException('private authorization backend unavailable', 0, new \LogicException('internal upstream failure'));
+				if ($throwOnAdminCheck) throw new \RuntimeException(
+					'private authorization backend unavailable',
+					0,
+					new \LogicException('internal upstream failure')
+				);
 				return $adminAllowed ? AuthorizationDecision::allow() : AuthorizationDecision::deny();
 			}
 			if ($request->permission->scope === 'feature' && $request->permission->permission === $feature) {
 				return $featureAllowed ? AuthorizationDecision::allow() : AuthorizationDecision::deny();
 			}
 			return AuthorizationDecision::deny();
-		});
+		}
+		);
 		$user = null;
 		if ($authenticated) {
 			$user = new User();
@@ -855,15 +1323,24 @@ final class KeyHarborDisplayEndpointsTest extends TestCase {
 		}
 		$usermanager = new ManagementTestUsermanager($user, $adminAllowed);
 		$config = $this->createStub(IConfiguration::class);
-		$config->method('getValue')->willReturn($masterKeyConfigured ? base64_encode(str_repeat('m', 32)) : null);
+		$config->method('getValue')->willReturn(
+			$masterKeyConfigured ? base64_encode(
+				str_repeat(
+					'm',
+					32
+				)
+			) : null
+		);
 		$resolver = $this->createStub(IConfigValueResolver::class);
 		$resolver->method('resolve')->willReturn(str_repeat('e', 40));
 		$crypt = $this->createStub(ICrypt::class);
 		$crypt->method('getMethod')->willReturn('test-method');
-		$classMap = new EncryptionTestClassMap([
-			ICredentialServiceProvider::class => [new ManagementTestProvider()],
-			ICrypt::class => [$crypt]
-		]);
+		$classMap = new EncryptionTestClassMap(
+			[
+				ICredentialServiceProvider::class => [new ManagementTestProvider()],
+				ICrypt::class => [$crypt]
+			]
+		);
 		$repository ??= new ManagementTestRepository();
 		$settings ??= new EncryptionTestSettingsStore();
 		$cipher = new CredentialSecretCipher($config, $resolver);
@@ -877,10 +1354,43 @@ final class KeyHarborDisplayEndpointsTest extends TestCase {
 		);
 		$encryption = new EncryptionProfileService($settings, $resolver, $classMap, $cipher, $management);
 		$display = match ($type) {
-			'user' => new KeyManagementDisplay($request, $view, $assets, $links, $logger, $management, $authorization),
-			'admin' => new KeyHarborAdminDisplay($request, $view, $assets, $links, $logger, $management, $authorization),
-			'service_admin' => new KeyHarborServiceAdminDisplay($request, $view, $assets, $links, $logger, $management, $authorization),
-			'encryption' => new EncryptionProfilesDisplay($request, $view, $assets, $links, $logger, $management, $encryption, $authorization)
+			'user' => new KeyManagementDisplay(
+				$request,
+				$view,
+				$assets,
+				$links,
+				$logger,
+				$management,
+				$authorization
+			),
+			'admin' => new KeyHarborAdminDisplay(
+				$request,
+				$view,
+				$assets,
+				$links,
+				$logger,
+				$management,
+				$authorization
+			),
+			'service_admin' => new KeyHarborServiceAdminDisplay(
+				$request,
+				$view,
+				$assets,
+				$links,
+				$logger,
+				$management,
+				$authorization
+			),
+			'encryption' => new EncryptionProfilesDisplay(
+				$request,
+				$view,
+				$assets,
+				$links,
+				$logger,
+				$management,
+				$encryption,
+				$authorization
+			)
 		};
 		return [$display, $repository, $management, $encryption, $settings, $view, $logger];
 	}

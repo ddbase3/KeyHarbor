@@ -1,5 +1,20 @@
 <?php declare(strict_types=1);
 
+/***********************************************************************
+ * This file is part of KeyHarbor for BASE3 Framework.
+ *
+ * KeyHarbor manages durable API credentials for BASE3 applications.
+ * It provides secure credential lifecycle and encryption profiles.
+ * Authorization and credential subjects follow existing shared contracts.
+ *
+ * Developed by Daniel Dahme
+ * Licensed under GPL-3.0-or-later
+ * https://www.gnu.org/licenses/gpl-3.0.en.html
+ *
+ * https://base3.de/v/keyharbor
+ * https://github.com/ddbase3/KeyHarbor
+ **********************************************************************/
+
 // XRM integration smoke: real JSON SettingsStore and cryptography, test DB/authority boundaries.
 if (PHP_SAPI !== 'cli' || realpath($_SERVER['SCRIPT_FILENAME'] ?? '') !== __FILE__) return;
 
@@ -59,7 +74,10 @@ function check(bool $condition, string $message): void {
 }
 function reject(callable $operation, string $exceptionType): void {
 	try { $operation(); } catch (Throwable $exception) {
-		check($exception instanceof $exceptionType, 'Unexpected rejection type: ' . get_class($exception) . ': ' . $exception->getMessage());
+		check(
+			$exception instanceof $exceptionType,
+			'Unexpected rejection type: ' . get_class($exception) . ': ' . $exception->getMessage()
+		);
 		return;
 	}
 	throw new RuntimeException('Expected rejection: ' . $exceptionType);
@@ -69,7 +87,11 @@ try {
 	$config->setValue('directories', 'data', $directory);
 	$config->setValue('keyharbor', 'hmac_master_key', base64_encode(str_repeat('k', 32)));
 	$store = new JsonSettingsStore($config);
-	$presets = new AgentComponentPresetRepository($store, new \Base3\MissionBay\Test\Display\Fixture\ConnectionConfigTestClassMap([]), new \Base3\CoreFoundation\Settings\FixedSettingsDefinitionAvailability());
+	$presets = new AgentComponentPresetRepository(
+		$store,
+		new \Base3\MissionBay\Test\Display\Fixture\ConnectionConfigTestClassMap([]),
+		new \Base3\CoreFoundation\Settings\FixedSettingsDefinitionAvailability()
+	);
 	$migration = new Migration002MemoryEncryptionProfileReference($store, $presets);
 	$user = User::fromArray(['id' => 42, 'userid' => 'fixture', 'lang' => 'en']);
 	$identity = new ManagementTestUsermanager($user, true);
@@ -78,10 +100,23 @@ try {
 	$map = new EncryptionTestClassMap([ICrypt::class => [new SodiumCrypt()]]);
 	$resolver = new ManagementTestConfigValueResolver();
 	$secretCipher = new CredentialSecretCipher($config, $resolver);
-	$management = new CredentialManagementService($identity, $authority, new ManagementTestRepository(), new CredentialTokenService(), new CredentialServiceCatalog($map), $secretCipher);
+	$management = new CredentialManagementService(
+		$identity,
+		$authority,
+		new ManagementTestRepository(),
+		new CredentialTokenService(),
+		new CredentialServiceCatalog($map),
+		$secretCipher
+	);
 	$service = new EncryptionProfileService($store, $resolver, $map, $secretCipher, $management);
 	$method = 'xchacha20poly1305-v1';
-	$profile = static fn (string $id): array => ['id' => $id, 'label' => $id, 'method' => $method, 'key_id' => '', 'keys' => []];
+	$profile = static fn (string $id): array => [
+		'id' => $id,
+		'label' => $id,
+		'method' => $method,
+		'key_id' => '',
+		'keys' => []
+	];
 	foreach (['profile-a', 'profile-b'] as $id) $service->saveProfileForAdmin($profile($id));
 	$profileSnapshot = $store->getGroup('keyharbor_encryption_profiles');
 	$oldKey = $service->getWriteKey('profile-a')->getKeyId();
@@ -89,10 +124,28 @@ try {
 	$historical = $cipher->encode('Historical conversation content', $method, $oldKey);
 	check($historical !== 'Historical conversation content', 'Ciphertext not encrypted.');
 	$initial = [
-		'a-b' => ['id' => 'a-b', 'type' => 'databasememoryagentresource', 'enabled' => false, 'config' => ['namespace' => 'default', 'max' => 20, 'custom' => ['keep' => true]]],
-		'b' => ['id' => 'b', 'type' => 'databasememoryagentresource', 'enabled' => true, 'config' => ['priority' => 80]],
+		'a-b' => [
+			'id' => 'a-b',
+			'type' => 'databasememoryagentresource',
+			'enabled' => false,
+			'config' => [
+				'namespace' => 'default',
+				'max' => 20,
+				'custom' => ['keep' => true]
+			]
+		],
+		'b' => [
+			'id' => 'b',
+			'type' => 'databasememoryagentresource',
+			'enabled' => true,
+			'config' => ['priority' => 80]
+		],
 		'none' => ['id' => 'none', 'type' => 'databasememoryagentresource', 'config' => []],
-		'retrieval' => ['id' => 'retrieval', 'type' => 'retrievalagenttool', 'config' => ['collectionkey' => 'docs']]
+		'retrieval' => [
+			'id' => 'retrieval',
+			'type' => 'retrievalagenttool',
+			'config' => ['collectionkey' => 'docs']
+		]
 	];
 	$targets = [];
 	foreach ($initial as $id => $preset) $presets->savePreset($id, $preset);
@@ -109,7 +162,10 @@ try {
 	$cases = [
 		static function(array &$data): void { $data['agent-component-preset']['b']['config']['encryptionprofile'] = ''; },
 		static function(array &$data): void { $data['keyharbor_encryption_targets']['missionbay:preset_orphan'] = ['profile_id' => 'profile-a']; },
-		static function(array &$data): void { $data['agent-component-preset']['a_b'] = ['type' => 'databasememoryagentresource', 'config' => []]; },
+		static function(array &$data): void { $data['agent-component-preset']['a_b'] = [
+			'type' => 'databasememoryagentresource',
+			'config' => []
+		]; },
 		static function(array &$data): void { unset($data['keyharbor_encryption_profiles']['profile-b']); },
 		static function(array &$data): void { $data['keyharbor_encryption_targets']['missionbay:preset_b']['unknown'] = true; }
 	];
@@ -144,67 +200,204 @@ try {
 	check($read() == $before, 'Repeated downgrade was not idempotent.');
 	$migration->up();
 	check($read() == $expected, 'Second upgrade did not restore expected selections.');
-	check($store->getGroup('keyharbor_encryption_profiles') === $profileSnapshot, 'Key definitions changed during migration.');
-	check($cipher->decode($historical, $method, $oldKey) === 'Historical conversation content', 'Historical content no longer readable.');
+	check(
+		$store->getGroup('keyharbor_encryption_profiles') === $profileSnapshot,
+		'Key definitions changed during migration.'
+	);
+	check(
+		$cipher->decode(
+			$historical,
+			$method,
+			$oldKey
+		) === 'Historical conversation content',
+		'Historical content no longer readable.'
+	);
 	// Existing actual memory resource consumes the migrated config and writes encrypted rows.
 	$db = new ConversationDatabaseStub();
-	$memory = new DatabaseMemoryAgentResource($db, new DatabaseMemoryConfigResolverStub(), $identity, $map, new AgentAdminHitlTranslation(), $service, 'preset_a_b');
+	$memory = new DatabaseMemoryAgentResource(
+		$db,
+		new DatabaseMemoryConfigResolverStub(),
+		$identity,
+		$map,
+		new AgentAdminHitlTranslation(),
+		$service,
+		'preset_a_b'
+	);
 	$schema = $memory->getSchema()['properties']['encryptionprofile'];
 	check($schema['enum'] === ['', 'profile-a', 'profile-b'], 'Incorrect available profile enum.');
 	$validator = new JsonSchemaValidator();
-	foreach (['', 'profile-a', 'profile-b'] as $id) check($validator->validate($id, $schema)['valid'], 'Valid schema choice rejected.');
+	foreach ([
+		'',
+		'profile-a',
+		'profile-b'
+	] as $id) check(
+		$validator->validate(
+			$id,
+			$schema
+		)['valid'],
+		'Valid schema choice rejected.'
+	);
 	check(!$validator->validate('unknown', $schema)['valid'], 'Unknown ID accepted by schema.');
 	$memory->setConfig($presets->getPreset('a-b')['config']);
 	$context = new AgentContext();
 	$context->setVar('conversation_channel_id', 'memory-smoke');
 	$memory->init([], $context);
 	$memory->createConversation('conversation-one', 'Private title');
-	$memory->appendNodeHistory('assistant', ['id' => 'message-one', 'role' => 'user', 'content' => 'Historical message']);
-	check($db->conversation['encryption_key_id'] === $oldKey && $db->conversation['title'] !== 'Private title', 'Migrated resource did not encrypt with selected profile.');
+	$memory->appendNodeHistory(
+		'assistant',
+		[
+			'id' => 'message-one',
+			'role' => 'user',
+			'content' => 'Historical message'
+		]
+	);
+	check(
+		$db->conversation['encryption_key_id'] === $oldKey && $db->conversation['title'] !== 'Private title',
+		'Migrated resource did not encrypt with selected profile.'
+	);
 	$newKey = $service->rotateFixedKeyForAdmin('profile-a');
-	check($newKey !== $oldKey && $service->getWriteKey('profile-a')->getKeyId() === $newKey, 'Rotation did not activate new key.');
-	$memory->appendNodeHistory('assistant', ['id' => 'message-two', 'role' => 'assistant', 'content' => 'After rotation']);
-	check(array_column($memory->loadNodeHistory('assistant'), 'content') === ['Historical message', 'After rotation'], 'Mixed historic and rotated messages not readable.');
-	check($cipher->decode($historical, $method, $oldKey) === 'Historical conversation content', 'Historical content lost after rotation.');
+	check(
+		$newKey !== $oldKey && $service->getWriteKey('profile-a')->getKeyId() === $newKey,
+		'Rotation did not activate new key.'
+	);
+	$memory->appendNodeHistory(
+		'assistant',
+		[
+			'id' => 'message-two',
+			'role' => 'assistant',
+			'content' => 'After rotation'
+		]
+	);
+	check(
+		array_column(
+			$memory->loadNodeHistory('assistant'),
+			'content'
+		) === [
+			'Historical message',
+			'After rotation'
+		],
+		'Mixed historic and rotated messages not readable.'
+	);
+	check(
+		$cipher->decode(
+			$historical,
+			$method,
+			$oldKey
+		) === 'Historical conversation content',
+		'Historical content lost after rotation.'
+	);
 	$memory->setConfig(['encryptionprofile' => 'missing']);
 	$count = count($db->messages);
-	reject(fn () => $memory->appendNodeHistory('assistant', ['id' => 'rejected', 'content' => 'Do not store']), RuntimeException::class);
+	reject(
+		fn () => $memory->appendNodeHistory(
+			'assistant',
+			[
+				'id' => 'rejected',
+				'content' => 'Do not store'
+			]
+		),
+		RuntimeException::class
+	);
 	check(count($db->messages) === $count, 'Invalid reference wrote a row.');
 	reject(fn () => $memory->setConfig(['encryptionprofile' => null]), InvalidArgumentException::class);
 	$memory->setConfig(['encryptionprofile' => '']);
 	check($service->getWriteKey(null) === null, 'Explicitly unencrypted selection rejected.');
-	check(array_column($memory->loadNodeHistory('assistant'), 'content') === ['Historical message', 'After rotation'], 'Empty selection changed historic reads.');
+	check(
+		array_column(
+			$memory->loadNodeHistory('assistant'),
+			'content'
+		) === [
+			'Historical message',
+			'After rotation'
+		],
+		'Empty selection changed historic reads.'
+	);
 	// Exercise real display JSON operations and both access checks with existing HTTP fixture.
 	$_SERVER['REQUEST_METHOD'] = 'POST';
 	$_SERVER['HTTP_X_REQUESTED_WITH'] = 'XMLHttpRequest';
 	$_SERVER['CONTENT_TYPE'] = 'application/json';
 	$request = new AgentAdminHitlRequest();
 	$request->initFromGlobals();
-	$display = new EncryptionProfilesDisplay($request, new MvcView(new SingleLang($config)), new AssetResolver(), new StandardLinkTargetService(), new FileLogger(), $management, $service, $authority);
+	$display = new EncryptionProfilesDisplay(
+		$request,
+		new MvcView(new SingleLang($config)),
+		new AssetResolver(),
+		new StandardLinkTargetService(),
+		new FileLogger(),
+		$management,
+		$service,
+		$authority
+	);
 	$call = static function (array $body) use ($request, $display): array {
 		$request->body = $body;
 		http_response_code(200);
 		$result = $display->getOutput('json');
-		return $result === '' ? ['http' => http_response_code()] : json_decode($result, true, 512, JSON_THROW_ON_ERROR);
+		return $result === '' ? ['http' => http_response_code()] : json_decode(
+			$result,
+			true,
+			512,
+			JSON_THROW_ON_ERROR
+		);
 	};
 	for ($i = 1; $i <= 123; $i++) {
 		$id = sprintf('test-%03d', $i);
 		$data = $profile($id);
-		check(($call(['mode' => 'save', 'profile' => $data])['ok'] ?? false) === true, 'Profile creation rejected.');
+		check(
+			($call(
+				[
+					'mode' => 'save',
+					'profile' => $data
+				]
+			)['ok'] ?? false) === true,
+			'Profile creation rejected.'
+		);
 	}
 	$all = [];
 	for ($page = 1; $page <= 3; $page++) {
 		$result = $call(['mode' => 'list', 'page' => $page, 'pageSize' => 50]);
-		check(($result['ok'] ?? false) && $result['total'] === 125 && count($result['profiles']) === ($page === 3 ? 25 : 50), 'Invalid profile page.');
+		check(
+			($result['ok'] ?? false) && $result['total'] === 125 && count($result['profiles']) === ($page === 3 ? 25 : 50),
+			'Invalid profile page.'
+		);
 		$all = [...$all, ...array_column($result['profiles'], 'id')];
-		check(!preg_match('/"(?:ciphertext|nonce|secret)"\s*:/', json_encode($result, JSON_THROW_ON_ERROR)), 'Secret material in list response.');
+		check(
+			!preg_match(
+				'/"(?:ciphertext|nonce|secret)"\s*:/',
+				json_encode(
+					$result,
+					JSON_THROW_ON_ERROR
+				)
+			),
+			'Secret material in list response.'
+		);
 	}
 	check(count(array_unique($all)) === 125, 'Duplicate profile IDs across pages.');
-	check($call(['mode' => 'list', 'page' => 4, 'pageSize' => 50])['profiles'] === [], 'Last page did not terminate.');
+	check(
+		$call(
+			[
+				'mode' => 'list',
+				'page' => 4,
+				'pageSize' => 50
+			]
+		)['profiles'] === [],
+		'Last page did not terminate.'
+	);
 	$filtered = $call(['mode' => 'list', 'search' => 'test-123']);
-	check($filtered['total'] === 1 && $filtered['profiles'][0]['id'] === 'test-123', 'Search did not cover full inventory.');
+	check(
+		$filtered['total'] === 1 && $filtered['profiles'][0]['id'] === 'test-123',
+		'Search did not cover full inventory.'
+	);
 	check($call(['mode' => 'list', 'sort' => 'secret'])['error_code'] === 'validation', 'Invalid sort allowed.');
-	check($call(['mode' => 'assign', 'target_id' => 'old', 'profile_id' => 'profile-a'])['error_code'] === 'validation', 'Obsolete assignment endpoint still accepted.');
+	check(
+		$call(
+			[
+				'mode' => 'assign',
+				'target_id' => 'old',
+				'profile_id' => 'profile-a'
+			]
+		)['error_code'] === 'validation',
+		'Obsolete assignment endpoint still accepted.'
+	);
 	$authority->decision = AuthorizationDecision::deny();
 	check($call(['mode' => 'list']) === ['http' => 403], 'Denied feature could read profiles.');
 	check($service->getProfileIds() !== [], 'Schema profile catalog requires obsolete profile-admin grant.');
@@ -213,7 +406,14 @@ try {
 	file_put_contents($file, $backup);
 	$store->reload();
 	check($read() === $before, 'Exact settings backup restoration failed.');
-	check($cipher->decode($historical, $method, $oldKey) === 'Historical conversation content', 'Restored historical ciphertext is unreadable.');
+	check(
+		$cipher->decode(
+			$historical,
+			$method,
+			$oldKey
+		) === 'Historical conversation content',
+		'Restored historical ciphertext is unreadable.'
+	);
 	if (($argv[1] ?? '') === '--schema') echo json_encode($schema, JSON_THROW_ON_ERROR) . PHP_EOL;
 	else echo 'Memory encryption migration smoke: ' . $checks . ' checks passed (JsonSettingsStore, real SodiumCrypt, conversation SQL and authorization fixtures).' . PHP_EOL;
 } finally {

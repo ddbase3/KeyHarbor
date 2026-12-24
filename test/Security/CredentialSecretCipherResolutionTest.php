@@ -8,10 +8,10 @@
  * Authorization and credential subjects follow existing shared contracts.
  *
  * Developed by Daniel Dahme
- * Licensed under GPL-3.0
+ * Licensed under GPL-3.0-or-later
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/keyharbor
  * https://github.com/ddbase3/KeyHarbor
  **********************************************************************/
 
@@ -28,10 +28,20 @@ final class CredentialSecretCipherResolutionTest extends TestCase {
 	public function testResolverFailurePreservesItsCauseWithoutPersistingAKey(): void {
 		$failure = new RuntimeException('external key service unavailable');
 		$resolver = $this->createStub(IConfigValueResolver::class);
-		$resolver->method('resolve')->willReturnCallback(static function() use ($failure): never {
+		$resolver->method('resolve')->willReturnCallback(
+			static function() use ($failure): never {
 			throw $failure;
-		});
-		$cipher = new CredentialSecretCipher(new CipherTestConfiguration(['mode' => 'env', 'name' => 'MASTER_KEY']), $resolver);
+		}
+		);
+		$cipher = new CredentialSecretCipher(
+			new CipherTestConfiguration(
+				[
+					'mode' => 'env',
+					'name' => 'MASTER_KEY'
+				]
+			),
+			$resolver
+		);
 
 		try {
 			$cipher->encrypt('secret');
@@ -46,22 +56,56 @@ final class CredentialSecretCipherResolutionTest extends TestCase {
 		foreach ([null, false, 123, ['key' => 'value']] as $value) {
 			$resolver = $this->createStub(IConfigValueResolver::class);
 			$resolver->method('resolve')->willReturn($value);
-			$cipher = new CredentialSecretCipher(new CipherTestConfiguration(['mode' => 'file', 'path' => '/keys/master']), $resolver);
+			$cipher = new CredentialSecretCipher(
+				new CipherTestConfiguration(
+					[
+						'mode' => 'file',
+						'path' => '/keys/master'
+					]
+				),
+				$resolver
+			);
 
 			try {
 				$cipher->encrypt('secret');
 				self::fail('Non-string master key resolution must be rejected.');
 			} catch (CredentialHmacConfigurationException $exception) {
-				self::assertStringContainsString('must resolve to a base64 string', $exception->getMessage());
+				self::assertStringContainsString(
+					'must resolve to a base64 string',
+					$exception->getMessage()
+				);
 			}
 		}
 	}
 
 	public function testResolvedStringMustContainExactlyThirtyTwoDecodedBytes(): void {
-		foreach (['', 'not-base64%%', base64_encode(str_repeat('a', 31)), base64_encode(str_repeat('a', 33))] as $value) {
+		foreach ([
+			'',
+			'not-base64%%',
+			base64_encode(
+				str_repeat(
+					'a',
+					31
+				)
+			),
+			base64_encode(
+				str_repeat(
+					'a',
+					33
+				)
+			)
+		] as $value) {
 			$resolver = $this->createStub(IConfigValueResolver::class);
 			$resolver->method('resolve')->willReturn($value);
-			$cipher = new CredentialSecretCipher(new CipherTestConfiguration(['mode' => 'env', 'name' => 'MASTER_KEY']), $resolver);
+			$cipher = new CredentialSecretCipher(
+				new CipherTestConfiguration(
+					[
+						'mode' => 'env',
+						'name' => 'MASTER_KEY'
+					]
+				),
+				$resolver
+			);
 
 			try {
 				$cipher->encrypt('secret');
@@ -76,10 +120,12 @@ final class CredentialSecretCipherResolutionTest extends TestCase {
 		$definition = ['mode' => ' FILE ', 'path' => '/secrets/master.key'];
 		$received = [];
 		$resolver = $this->createStub(IConfigValueResolver::class);
-		$resolver->method('resolve')->willReturnCallback(static function(array $actual) use (&$received): string {
+		$resolver->method('resolve')->willReturnCallback(
+			static function(array $actual) use (&$received): string {
 			$received[] = $actual;
 			return base64_encode(str_repeat('r', 32));
-		});
+		}
+		);
 		$cipher = new CredentialSecretCipher(new CipherTestConfiguration($definition), $resolver);
 		$encrypted = $cipher->encrypt('first');
 
@@ -90,12 +136,22 @@ final class CredentialSecretCipherResolutionTest extends TestCase {
 	public function testResolvedMasterKeyIsCachedAfterFirstSuccessfulResolution(): void {
 		$reads = 0;
 		$resolver = $this->createStub(IConfigValueResolver::class);
-		$resolver->method('resolve')->willReturnCallback(static function(array $definition) use (&$reads): string {
+		$resolver->method('resolve')->willReturnCallback(
+			static function(array $definition) use (&$reads): string {
 			self::assertSame('env', $definition['mode']);
 			$reads++;
 			return $reads === 1 ? base64_encode(str_repeat('m', 32)) : 'invalid-second-key';
-		});
-		$cipher = new CredentialSecretCipher(new CipherTestConfiguration(['mode' => 'env', 'name' => 'MASTER_KEY']), $resolver);
+		}
+		);
+		$cipher = new CredentialSecretCipher(
+			new CipherTestConfiguration(
+				[
+					'mode' => 'env',
+					'name' => 'MASTER_KEY'
+				]
+			),
+			$resolver
+		);
 		$first = $cipher->encrypt('first');
 		$second = $cipher->encrypt('second');
 
@@ -107,11 +163,21 @@ final class CredentialSecretCipherResolutionTest extends TestCase {
 	public function testFailedResolutionDoesNotCacheAnInvalidMasterKey(): void {
 		$reads = 0;
 		$resolver = $this->createStub(IConfigValueResolver::class);
-		$resolver->method('resolve')->willReturnCallback(static function() use (&$reads): string {
+		$resolver->method('resolve')->willReturnCallback(
+			static function() use (&$reads): string {
 			$reads++;
 			return $reads === 1 ? 'not-a-valid-key' : base64_encode(str_repeat('n', 32));
-		});
-		$cipher = new CredentialSecretCipher(new CipherTestConfiguration(['mode' => 'env', 'name' => 'MASTER_KEY']), $resolver);
+		}
+		);
+		$cipher = new CredentialSecretCipher(
+			new CipherTestConfiguration(
+				[
+					'mode' => 'env',
+					'name' => 'MASTER_KEY'
+				]
+			),
+			$resolver
+		);
 
 		try {
 			$cipher->encrypt('first');

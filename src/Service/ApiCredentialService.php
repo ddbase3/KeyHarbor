@@ -8,10 +8,10 @@
  * Authorization and credential subjects follow existing shared contracts.
  *
  * Developed by Daniel Dahme
- * Licensed under GPL-3.0
+ * Licensed under GPL-3.0-or-later
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/keyharbor
  * https://github.com/ddbase3/KeyHarbor
  **********************************************************************/
 
@@ -104,9 +104,11 @@ final class ApiCredentialService implements IApiCredentialService, ICredentialOp
 			return $this->setIdentity($credential);
 		}
 		if ($credential->isHmacEnabled()) {
-			return $this->setIdentity(CredentialIdentityResult::failure(
-				CredentialIdentityResult::FAILURE_HMAC_REQUIRED
-			));
+			return $this->setIdentity(
+				CredentialIdentityResult::failure(
+					CredentialIdentityResult::FAILURE_HMAC_REQUIRED
+				)
+			);
 		}
 
 		return $this->setAuthenticatedCredential($credential);
@@ -120,21 +122,27 @@ final class ApiCredentialService implements IApiCredentialService, ICredentialOp
 			return $this->setIdentity($credential);
 		}
 		if (!$credential->isHmacEnabled()) {
-			return $this->setIdentity(CredentialIdentityResult::failure(
-				CredentialIdentityResult::FAILURE_HMAC_NOT_ENABLED
-			));
+			return $this->setIdentity(
+				CredentialIdentityResult::failure(
+					CredentialIdentityResult::FAILURE_HMAC_NOT_ENABLED
+				)
+			);
 		}
 
 		$clockSkew = $this->getClockSkewSeconds();
 		if (abs(time() - $request->getTimestamp()) > $clockSkew) {
-			return $this->setIdentity(CredentialIdentityResult::failure(
-				CredentialIdentityResult::FAILURE_INVALID_TIMESTAMP
-			));
+			return $this->setIdentity(
+				CredentialIdentityResult::failure(
+					CredentialIdentityResult::FAILURE_INVALID_TIMESTAMP
+				)
+			);
 		}
 		if (!$this->isValidNonce($request->getNonce())) {
-			return $this->setIdentity(CredentialIdentityResult::failure(
-				CredentialIdentityResult::FAILURE_INVALID_NONCE
-			));
+			return $this->setIdentity(
+				CredentialIdentityResult::failure(
+					CredentialIdentityResult::FAILURE_INVALID_NONCE
+				)
+			);
 		}
 
 		try {
@@ -143,9 +151,11 @@ final class ApiCredentialService implements IApiCredentialService, ICredentialOp
 				(string)$credential->getSecretCipherNonce()
 			);
 		} catch (CredentialHmacConfigurationException) {
-			return $this->setIdentity(CredentialIdentityResult::failure(
-				CredentialIdentityResult::FAILURE_INVALID_CREDENTIAL
-			));
+			return $this->setIdentity(
+				CredentialIdentityResult::failure(
+					CredentialIdentityResult::FAILURE_INVALID_CREDENTIAL
+				)
+			);
 		}
 
 		try {
@@ -157,9 +167,11 @@ final class ApiCredentialService implements IApiCredentialService, ICredentialOp
 		}
 
 		if (!$signatureValid) {
-			return $this->setIdentity(CredentialIdentityResult::failure(
-				CredentialIdentityResult::FAILURE_INVALID_SIGNATURE
-			));
+			return $this->setIdentity(
+				CredentialIdentityResult::failure(
+					CredentialIdentityResult::FAILURE_INVALID_SIGNATURE
+				)
+			);
 		}
 
 		$nonceKey = 'keyharbor.hmac.nonce.' . $credential->getId() . '.' . hash('sha256', $request->getNonce());
@@ -168,9 +180,11 @@ final class ApiCredentialService implements IApiCredentialService, ICredentialOp
 			$request->getTimestamp(),
 			($clockSkew * 2) + 60
 		)) {
-			return $this->setIdentity(CredentialIdentityResult::failure(
-				CredentialIdentityResult::FAILURE_REPLAY_DETECTED
-			));
+			return $this->setIdentity(
+				CredentialIdentityResult::failure(
+					CredentialIdentityResult::FAILURE_REPLAY_DETECTED
+				)
+			);
 		}
 
 		return $this->setAuthenticatedCredential($credential);
@@ -290,7 +304,9 @@ final class ApiCredentialService implements IApiCredentialService, ICredentialOp
 		return $credential;
 	}
 
-	/** A personal credential requires the existing native account; services are separate principals. */
+	/**
+	 * A personal credential requires the existing native account; services are separate principals.
+	 */
 	private function activeOwner(ApiCredential $credential): bool {
 		if ($credential->isServiceCredential()) return true;
 		$id = $credential->getOwnerUserId();
@@ -305,12 +321,14 @@ final class ApiCredentialService implements IApiCredentialService, ICredentialOp
 	private function setAuthenticatedCredential(ApiCredential $credential): CredentialIdentityResult {
 		$this->currentCredential = $credential;
 
-		return $this->setIdentity(CredentialIdentityResult::success(
-			$credential->getId(),
-			$credential->isServiceCredential() ? null : $credential->getOwnerUserId(),
-			$credential->getExpiresAt(),
-			$credential->getSubject()
-		));
+		return $this->setIdentity(
+			CredentialIdentityResult::success(
+				$credential->getId(),
+				$credential->isServiceCredential() ? null : $credential->getOwnerUserId(),
+				$credential->getExpiresAt(),
+				$credential->getSubject()
+			)
+		);
 	}
 
 	private function setIdentity(CredentialIdentityResult $identity): CredentialIdentityResult {

@@ -8,10 +8,10 @@
  * Authorization and credential subjects follow existing shared contracts.
  *
  * Developed by Daniel Dahme
- * Licensed under GPL-3.0
+ * Licensed under GPL-3.0-or-later
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/keyharbor
  * https://github.com/ddbase3/KeyHarbor
  **********************************************************************/
 
@@ -37,14 +37,19 @@ use PHPUnit\Framework\TestCase;
 
 final class NotificationTestLogger implements ILogger {
 
-	/** @var array<int,array<string,mixed>> */
+	/**
+	 * @var array<int,array<string,mixed>>
+	 */
 	public array $warnings = [];
 
 	public function emergency(string|\Stringable $message, array $context = []): void {}
 	public function alert(string|\Stringable $message, array $context = []): void {}
 	public function critical(string|\Stringable $message, array $context = []): void {}
 	public function error(string|\Stringable $message, array $context = []): void {}
-	public function warning(string|\Stringable $message, array $context = []): void { $this->warnings[] = $context; }
+	public function warning(
+		string|\Stringable $message,
+		array $context = []
+	): void { $this->warnings[] = $context; }
 	public function notice(string|\Stringable $message, array $context = []): void {}
 	public function info(string|\Stringable $message, array $context = []): void {}
 	public function debug(string|\Stringable $message, array $context = []): void {}

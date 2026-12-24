@@ -8,10 +8,10 @@
  * Authorization and credential subjects follow existing shared contracts.
  *
  * Developed by Daniel Dahme
- * Licensed under GPL-3.0
+ * Licensed under GPL-3.0-or-later
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/keyharbor
  * https://github.com/ddbase3/KeyHarbor
  **********************************************************************/
 
@@ -37,10 +37,17 @@ use PHPUnit\Framework\TestCase;
 
 final class NotificationTestRenderer implements IMessageRenderer {
 
-	/** @var array<int,array{type:string,language:string,context:array<string,mixed>}> */
+	/**
+	 * @var array<int,array{type:string,language:string,context:array<string,mixed>}>
+	 */
 	public array $renders = [];
 
-	public function render(string $typeName, string $language, array $context = [], string $transportName = ''): Message {
+	public function render(
+		string $typeName,
+		string $language,
+		array $context = [],
+		string $transportName = ''
+	): Message {
 		$this->renders[] = [
 			'type' => $typeName,
 			'language' => $language,

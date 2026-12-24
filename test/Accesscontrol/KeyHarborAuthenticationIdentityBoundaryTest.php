@@ -8,10 +8,10 @@
  * Authorization and credential subjects follow existing shared contracts.
  *
  * Developed by Daniel Dahme
- * Licensed under GPL-3.0
+ * Licensed under GPL-3.0-or-later
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/keyharbor
  * https://github.com/ddbase3/KeyHarbor
  **********************************************************************/
 
@@ -38,10 +38,16 @@ final class KeyHarborAuthenticationIdentityBoundaryTest extends TestCase {
 
 	public function testMalformedPrimaryHeaderDoesNotFallBackToRedirectBearer(): void {
 		$access = new AuthenticationTestCredentialAccess(CredentialIdentityResult::success('credential', 42));
-		$authentication = new KeyHarborAuthentication(new AuthenticationTestRequest([
-			'HTTP_AUTHORIZATION' => 'Basic invalid',
-			'REDIRECT_HTTP_AUTHORIZATION' => 'Bearer valid-token'
-		]), $access, new AuthenticationTestUsermanager());
+		$authentication = new KeyHarborAuthentication(
+			new AuthenticationTestRequest(
+				[
+					'HTTP_AUTHORIZATION' => 'Basic invalid',
+					'REDIRECT_HTTP_AUTHORIZATION' => 'Bearer valid-token'
+				]
+			),
+			$access,
+			new AuthenticationTestUsermanager()
+		);
 
 		self::assertSame(0, $authentication->login());
 		self::assertNull($access->bearerToken);
@@ -51,14 +57,20 @@ final class KeyHarborAuthenticationIdentityBoundaryTest extends TestCase {
 
 	public function testHmacTimestampNonceAndSignatureAreNormalizedBeforeIdentification(): void {
 		$access = new AuthenticationTestCredentialAccess(CredentialIdentityResult::success('credential', '42'));
-		$authentication = new KeyHarborAuthentication(new AuthenticationTestRequest([
-			'HTTP_AUTHORIZATION' => 'Bearer valid-token',
-			'HTTP_X_BASE3_TIMESTAMP' => ' 001785163584 ',
-			'HTTP_X_BASE3_NONCE' => '  abc-nonce  ',
-			'HTTP_X_BASE3_SIGNATURE' => ' ' . str_repeat('a', 64) . ' ',
-			'REQUEST_METHOD' => 'GET',
-			'REQUEST_URI' => '/api/resource?item=1'
-		]), $access, new AuthenticationTestUsermanager());
+		$authentication = new KeyHarborAuthentication(
+			new AuthenticationTestRequest(
+				[
+					'HTTP_AUTHORIZATION' => 'Bearer valid-token',
+					'HTTP_X_BASE3_TIMESTAMP' => ' 001785163584 ',
+					'HTTP_X_BASE3_NONCE' => '  abc-nonce  ',
+					'HTTP_X_BASE3_SIGNATURE' => ' ' . str_repeat('a', 64) . ' ',
+					'REQUEST_METHOD' => 'GET',
+					'REQUEST_URI' => '/api/resource?item=1'
+				]
+			),
+			$access,
+			new AuthenticationTestUsermanager()
+		);
 
 		self::assertSame('user_42', $authentication->login());
 		self::assertNotNull($access->hmacRequest);

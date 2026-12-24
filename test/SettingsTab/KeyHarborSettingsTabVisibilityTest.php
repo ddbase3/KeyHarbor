@@ -8,10 +8,10 @@
  * Authorization and credential subjects follow existing shared contracts.
  *
  * Developed by Daniel Dahme
- * Licensed under GPL-3.0
+ * Licensed under GPL-3.0-or-later
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/keyharbor
  * https://github.com/ddbase3/KeyHarbor
  **********************************************************************/
 
@@ -34,7 +34,11 @@ final class KeyHarborSettingsTabVisibilityTest extends TestCase {
 	public function testAllTabLabelsAndDescriptionsUseTheirOwnTranslationKeys(): void {
 		$translation = $this->createStub(ITranslation::class);
 		$translation->method('translate')->willReturnCallback(
-			static fn(string $set, string $section, string $key): string => $set . ':' . $section . ':' . $key
+			static fn(
+				string $set,
+				string $section,
+				string $key
+			): string => $set . ':' . $section . ':' . $key
 		);
 		$authorization = $this->authorization(AuthorizationDecision::deny());
 		foreach ($this->tabNames() as $class => $name) {
@@ -47,7 +51,11 @@ final class KeyHarborSettingsTabVisibilityTest extends TestCase {
 	}
 
 	public function testFeatureVisibilityRequiresExplicitAllow(): void {
-		foreach ([AuthorizationDecision::allow(), AuthorizationDecision::deny(), AuthorizationDecision::indeterminate()] as $decision) {
+		foreach ([
+			AuthorizationDecision::allow(),
+			AuthorizationDecision::deny(),
+			AuthorizationDecision::indeterminate()
+		] as $decision) {
 			$authorization = $this->authorization($decision);
 			foreach (array_keys($this->tabNames()) as $class) {
 				if ($class === CredentialsSettingsTab::class) {
@@ -90,7 +98,12 @@ final class KeyHarborSettingsTabVisibilityTest extends TestCase {
 		);
 		foreach (array_keys($this->tabNames()) as $class) {
 			if ($class !== CredentialsSettingsTab::class) {
-				self::assertFalse((new $class($this->createStub(ITranslation::class), $authorization))->isVisible());
+				self::assertFalse(
+					(new $class(
+						$this->createStub(ITranslation::class),
+						$authorization
+					))->isVisible()
+				);
 			}
 		}
 	}
@@ -110,7 +123,9 @@ final class KeyHarborSettingsTabVisibilityTest extends TestCase {
 		return $service;
 	}
 
-	/** @return array<class-string,string> */
+	/**
+	 * @return array<class-string,string>
+	 */
 	private function tabNames(): array {
 		return [
 			CredentialsSettingsTab::class => 'credentialssettingstab',

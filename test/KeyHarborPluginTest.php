@@ -8,10 +8,10 @@
  * Authorization and credential subjects follow existing shared contracts.
  *
  * Developed by Daniel Dahme
- * Licensed under GPL-3.0
+ * Licensed under GPL-3.0-or-later
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/keyharbor
  * https://github.com/ddbase3/KeyHarbor
  **********************************************************************/
 
@@ -39,10 +39,16 @@ final class KeyHarborPluginTest extends TestCase {
 		$container = $this->createMock(IContainer::class);
 		$container->expects($this->exactly(12))
 			->method('set')
-			->willReturnCallback(static function(string $name, mixed $definition, int $flags) use (&$registrations, &$container): IContainer {
+			->willReturnCallback(
+				static function(
+					string $name,
+					mixed $definition,
+					int $flags
+				) use (&$registrations, &$container): IContainer {
 				$registrations[$name] = [$definition, $flags];
 				return $container;
-			});
+			}
+			);
 		$plugin = new KeyHarborPlugin($container);
 
 		self::assertSame('keyharborplugin', KeyHarborPlugin::getName());
@@ -50,7 +56,16 @@ final class KeyHarborPluginTest extends TestCase {
 
 		self::assertSame($plugin, $registrations[KeyHarborPlugin::getName()][0]);
 		self::assertSame(IContainer::SHARED, $registrations[KeyHarborPlugin::getName()][1]);
-		foreach ([CredentialTokenService::class, CredentialSecretCipher::class, HmacRequestSigner::class, ICredentialRepository::class, CredentialServiceCatalog::class, IApiCredentialService::class, EncryptionProfileService::class, CredentialManagementService::class] as $service) {
+		foreach ([
+			CredentialTokenService::class,
+			CredentialSecretCipher::class,
+			HmacRequestSigner::class,
+			ICredentialRepository::class,
+			CredentialServiceCatalog::class,
+			IApiCredentialService::class,
+			EncryptionProfileService::class,
+			CredentialManagementService::class
+		] as $service) {
 			self::assertArrayHasKey($service, $registrations);
 			self::assertInstanceOf(\Closure::class, $registrations[$service][0]);
 			self::assertSame(IContainer::SHARED | IContainer::NOOVERWRITE, $registrations[$service][1]);
@@ -67,10 +82,16 @@ final class KeyHarborPluginTest extends TestCase {
 	public function testStatelessFactoryDefinitionsConstructSharedDependencies(): void {
 		$registrations = [];
 		$container = $this->createStub(IContainer::class);
-		$container->method('set')->willReturnCallback(static function(string $name, mixed $definition, int $flags) use (&$registrations, &$container): IContainer {
+		$container->method('set')->willReturnCallback(
+			static function(
+				string $name,
+				mixed $definition,
+				int $flags
+			) use (&$registrations, &$container): IContainer {
 			$registrations[$name] = $definition;
 			return $container;
-		});
+		}
+		);
 		(new KeyHarborPlugin($container))->init();
 
 		self::assertInstanceOf(CredentialTokenService::class, $registrations[CredentialTokenService::class]());

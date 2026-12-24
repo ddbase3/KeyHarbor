@@ -8,10 +8,10 @@
  * Authorization and credential subjects follow existing shared contracts.
  *
  * Developed by Daniel Dahme
- * Licensed under GPL-3.0
+ * Licensed under GPL-3.0-or-later
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/keyharbor
  * https://github.com/ddbase3/KeyHarbor
  **********************************************************************/
 
@@ -145,19 +145,33 @@ final class KeyExpirationNotificationJob implements IPolicyControlledJob {
 			$context = $this->createContext($credential);
 			$message = $this->messageRenderer
 				->render($typeName, $language, $context)
-				->withMetadata([
-					'keyharbor_credential_id' => $credential->getId(),
-					'keyharbor_public_id' => $credential->getPublicId(),
-					'keyharbor_owner_user_id' => $credential->getOwnerUserId(),
-					'keyharbor_notification_kind' => $expired ? 'expired' : 'expiring'
-				]);
+				->withMetadata(
+					[
+						'keyharbor_credential_id' => $credential->getId(),
+						'keyharbor_public_id' => $credential->getPublicId(),
+						'keyharbor_owner_user_id' => $credential->getOwnerUserId(),
+						'keyharbor_notification_kind' => $expired ? 'expired' : 'expiring'
+					]
+				);
 
 			if ($credential->isServiceCredential()) {
-				$this->messageService->enqueue($message->withRecipients([
-					new MessageAddress('to', $address, $credential->getOwnerName())
-				]), '', 100, $notifiedAt);
+				$this->messageService->enqueue(
+					$message->withRecipients(
+						[
+							new MessageAddress('to', $address, $credential->getOwnerName())
+						]
+					),
+					'',
+					100,
+					$notifiedAt
+				);
 			} else {
-				$ids = $this->messageService->notify($message, $credential->getOwnerUserId(), false, $notifiedAt);
+				$ids = $this->messageService->notify(
+					$message,
+					$credential->getOwnerUserId(),
+					false,
+					$notifiedAt
+				);
 				if ($ids === []) $result = 'opted_out';
 			}
 			$marked = $expired
@@ -170,13 +184,16 @@ final class KeyExpirationNotificationJob implements IPolicyControlledJob {
 
 			return $result;
 		} catch (Throwable $throwable) {
-			$this->logger->warning('KeyHarbor credential notification could not be queued.', [
-				'scope' => 'keyharbor',
-				'credential_id' => $credential->getId(),
-				'notification_kind' => $expired ? 'expired' : 'expiring',
-				'error' => $throwable->getMessage(),
-				'exception' => get_class($throwable)
-			]);
+			$this->logger->warning(
+				'KeyHarbor credential notification could not be queued.',
+				[
+					'scope' => 'keyharbor',
+					'credential_id' => $credential->getId(),
+					'notification_kind' => $expired ? 'expired' : 'expiring',
+					'error' => $throwable->getMessage(),
+					'exception' => get_class($throwable)
+				]
+			);
 
 			return 'failed';
 		}
@@ -198,11 +215,13 @@ final class KeyExpirationNotificationJob implements IPolicyControlledJob {
 			'expires_at' => date('Y-m-d H:i:s T', $expiresAt),
 			'service_labels' => $this->getServiceLabels($credential),
 			'system_name' => $this->getSystemName(),
-			'manage_url' => $this->linkTargetService->getLink([
-				'name' => $credential->isServiceCredential()
+			'manage_url' => $this->linkTargetService->getLink(
+				[
+					'name' => $credential->isServiceCredential()
 					? KeyHarborAdminDisplay::getName() : KeyManagementDisplay::getName(),
-				'out' => 'html'
-			])
+					'out' => 'html'
+				]
+			)
 		];
 	}
 

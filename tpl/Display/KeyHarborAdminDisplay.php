@@ -1,4 +1,20 @@
 <?php
+
+/***********************************************************************
+ * This file is part of KeyHarbor for BASE3 Framework.
+ *
+ * KeyHarbor manages durable API credentials for BASE3 applications.
+ * It provides secure credential lifecycle and encryption profiles.
+ * Authorization and credential subjects follow existing shared contracts.
+ *
+ * Developed by Daniel Dahme
+ * Licensed under GPL-3.0-or-later
+ * https://www.gnu.org/licenses/gpl-3.0.en.html
+ *
+ * https://base3.de/v/keyharbor
+ * https://github.com/ddbase3/KeyHarbor
+ **********************************************************************/
+
 $error = (string)$this->_['error'];
 $translations = $this->_['translations'];
 $serviceOnly = (bool)$this->_['serviceOnly'];
@@ -22,7 +38,12 @@ $t = static function(string $key) use ($translations): string {
 	data-service-url="<?php echo $e($this->_['service']); ?>"
 	data-grid-url="<?php echo $e($this->_['gridJsUrl']); ?>"
 	data-dialog-url="<?php echo $e($this->_['dialogJsUrl']); ?>"
-	data-strings="<?php echo $e(json_encode($translations, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR)); ?>"
+	data-strings="<?php echo $e(
+		json_encode(
+			$translations,
+			JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR
+		)
+	); ?>"
 >
 	<h3><?php echo $e($t($serviceOnly ? 'service_page_title' : 'title')); ?></h3>
 	<p><?php echo $e($t($serviceOnly ? 'service_page_lead' : 'lead')); ?></p>
@@ -95,7 +116,10 @@ $t = static function(string $key) use ($translations): string {
 <script>
 (async function() {
 	'use strict';
-	const root = document.getElementById(<?php echo json_encode($id, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_THROW_ON_ERROR); ?>);
+	const root = document.getElementById(<?php echo json_encode(
+		$id,
+		JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_THROW_ON_ERROR
+	); ?>);
 	if (!root || root.dataset.ready === '1' || !root.isConnected) return;
 	root.dataset.ready = '1';
 	const translations = JSON.parse(root.dataset.strings);

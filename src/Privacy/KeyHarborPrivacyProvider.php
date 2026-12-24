@@ -1,5 +1,20 @@
 <?php declare(strict_types=1);
 
+/***********************************************************************
+ * This file is part of KeyHarbor for BASE3 Framework.
+ *
+ * KeyHarbor manages durable API credentials for BASE3 applications.
+ * It provides secure credential lifecycle and encryption profiles.
+ * Authorization and credential subjects follow existing shared contracts.
+ *
+ * Developed by Daniel Dahme
+ * Licensed under GPL-3.0-or-later
+ * https://www.gnu.org/licenses/gpl-3.0.en.html
+ *
+ * https://base3.de/v/keyharbor
+ * https://github.com/ddbase3/KeyHarbor
+ **********************************************************************/
+
 namespace Base3\KeyHarbor\Privacy;
 
 use Base3\CoreFoundation\Authorization\Api\IAuthorizationService;
@@ -17,7 +32,9 @@ use Base3\CoreFoundation\Usermanager\Api\IUsermanager;
 use Base3\KeyHarbor\Api\ICredentialRepository;
 use Base3\KeyHarbor\Repository\DatabaseCredentialRepository;
 
-/** Owner participant for personal credentials and exact technical issuer associations. */
+/**
+ * Owner participant for personal credentials and exact technical issuer associations.
+ */
 final class KeyHarborPrivacyProvider extends AbstractPrivacyProvider {
 
 	public function __construct(
@@ -55,31 +72,43 @@ final class KeyHarborPrivacyProvider extends AbstractPrivacyProvider {
 
 	public function describe(PrivacySubject $subject): array {
 		$this->account($subject);
-		return [new PrivacyProcessingInformation(
-			'credential_metadata',
-			$this->translation->translate('KeyHarborPrivacy', 'processing', 'purpose'),
-			['credential_metadata', 'operation_grants', 'issuer_metadata', 'notification_markers'],
-			['native_account', 'credential_manager', 'authentication'],
-			['authorized_account', 'authorized_operators', 'configured_notification_transports'],
-			$this->translation->translate('KeyHarborPrivacy', 'processing', 'retention')
-		)];
+		return [
+			new PrivacyProcessingInformation(
+				'credential_metadata',
+				$this->translation->translate('KeyHarborPrivacy', 'processing', 'purpose'),
+				['credential_metadata', 'operation_grants', 'issuer_metadata', 'notification_markers'],
+				['native_account', 'credential_manager', 'authentication'],
+				['authorized_account', 'authorized_operators', 'configured_notification_transports'],
+				$this->translation->translate('KeyHarborPrivacy', 'processing', 'retention')
+			)
+		];
 	}
 
 	public function getCapabilities(PrivacySubject $subject): array {
 		if ($this->account($subject) === null || !$this->repository instanceof DatabaseCredentialRepository) {
 			return [PrivacyOperation::INFORMATION];
 		}
-		return [PrivacyOperation::INFORMATION, PrivacyOperation::ACCESS, PrivacyOperation::PORTABILITY, PrivacyOperation::RECTIFICATION, PrivacyOperation::ERASURE];
+		return [
+			PrivacyOperation::INFORMATION,
+			PrivacyOperation::ACCESS,
+			PrivacyOperation::PORTABILITY,
+			PrivacyOperation::RECTIFICATION,
+			PrivacyOperation::ERASURE
+		];
 	}
 
 	public function execute(PrivacyProviderRequest $request): PrivacyProviderResult {
 		$id = $this->account($request->request->subject);
 		$operation = $request->request->operation;
 		if ($operation === PrivacyOperation::INFORMATION) {
-			return new PrivacyProviderResult(PrivacyOutcome::COMPLETE, '', array_map(
-				static fn(PrivacyProcessingInformation $activity): array => get_object_vars($activity),
-				$this->describe($request->request->subject)
-			));
+			return new PrivacyProviderResult(
+				PrivacyOutcome::COMPLETE,
+				'',
+				array_map(
+					static fn(PrivacyProcessingInformation $activity): array => get_object_vars($activity),
+					$this->describe($request->request->subject)
+				)
+			);
 		}
 		if ($id === null || !$this->repository instanceof DatabaseCredentialRepository) {
 			return new PrivacyProviderResult(PrivacyOutcome::UNAVAILABLE, 'native_owner_unavailable');
@@ -90,38 +119,64 @@ final class KeyHarborPrivacyProvider extends AbstractPrivacyProvider {
 				throw new RuntimeException('Invalid credential export cursor.');
 			}
 			$limit = min(100, $request->limit);
-			$rows = $this->repository->privacyPage($id, $after, $limit + 1, $operation === PrivacyOperation::PORTABILITY);
+			$rows = $this->repository->privacyPage(
+				$id,
+				$after,
+				$limit + 1,
+				$operation === PrivacyOperation::PORTABILITY
+			);
 			$records = array_slice($rows, 0, $limit);
 			if (count($rows) > $limit) {
-				return new PrivacyProviderResult(PrivacyOutcome::PARTIAL, 'more_records', $records, [],
-					(string)$records[count($records) - 1]['id']);
+				return new PrivacyProviderResult(
+					PrivacyOutcome::PARTIAL,
+					'more_records',
+					$records,
+					[],
+					(string)$records[count($records) - 1]['id']
+				);
 			}
-			return new PrivacyProviderResult(PrivacyOutcome::COMPLETE, 'native_account_projection', $records);
+			return new PrivacyProviderResult(
+				PrivacyOutcome::COMPLETE,
+				'native_account_projection',
+				$records
+			);
 		}
 		$scope = $request->request->parameters['KeyHarbor'] ?? null;
 		if ($operation === PrivacyOperation::RECTIFICATION && is_array($scope)
 			&& ($scope['scope'] ?? '') === 'refresh_native_identity' && $request->cursor === null) {
 			$user = $this->users->getUserById($id);
 			if ($user === null || (string)$user->id !== $id || !is_string($user->userid) || !is_string($user->name)) {
-				return new PrivacyProviderResult(PrivacyOutcome::UNAVAILABLE, 'native_account_unavailable');
+				return new PrivacyProviderResult(
+					PrivacyOutcome::UNAVAILABLE,
+					'native_account_unavailable'
+				);
 			}
 			$this->repository->refreshPrivacyIdentity($id, $user->userid, $user->name);
 			return new PrivacyProviderResult(PrivacyOutcome::COMPLETE, 'native_identity_refreshed');
 		}
 		if ($operation === PrivacyOperation::ERASURE && is_array($scope) && ($scope['scope'] ?? '') === 'revoked_personal_credential'
-			&& is_string($scope['credential_id'] ?? null) && preg_match('/^[a-f0-9]{32}$/D', $scope['credential_id'])
+			&& is_string($scope['credential_id'] ?? null) && preg_match(
+				'/^[a-f0-9]{32}$/D',
+				$scope['credential_id']
+			)
 			&& $request->cursor === null) {
 			$credential = $this->repository->getByOwner($scope['credential_id'], $id);
 			if ($credential === null) {
 				return new PrivacyProviderResult(PrivacyOutcome::NO_DATA, 'personal_credential_absent');
 			}
 			if (!$credential->isRevoked()) {
-				return new PrivacyProviderResult(PrivacyOutcome::RETAINED, 'credential_revocation_required');
+				return new PrivacyProviderResult(
+					PrivacyOutcome::RETAINED,
+					'credential_revocation_required'
+				);
 			}
 			if (!$this->repository->deleteRevokedForOwner($scope['credential_id'], $id)) {
 				return new PrivacyProviderResult(PrivacyOutcome::PENDING, 'credential_scope_changed');
 			}
-			return new PrivacyProviderResult(PrivacyOutcome::COMPLETE, 'revoked_personal_credential_deleted');
+			return new PrivacyProviderResult(
+				PrivacyOutcome::COMPLETE,
+				'revoked_personal_credential_deleted'
+			);
 		}
 		return new PrivacyProviderResult(PrivacyOutcome::UNSUPPORTED, 'owner_review_required');
 	}

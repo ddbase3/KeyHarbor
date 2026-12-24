@@ -8,10 +8,10 @@
  * Authorization and credential subjects follow existing shared contracts.
  *
  * Developed by Daniel Dahme
- * Licensed under GPL-3.0
+ * Licensed under GPL-3.0-or-later
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/keyharbor
  * https://github.com/ddbase3/KeyHarbor
  **********************************************************************/
 
@@ -37,12 +37,18 @@ use PHPUnit\Framework\TestCase;
 
 final class NotificationTestClassMap implements IClassMap {
 
-	/** @var array<int,object> */
+	/**
+	 * @var array<int,object>
+	 */
 	private array $instances;
-	/** @var array<int,object> */
+	/**
+	 * @var array<int,object>
+	 */
 	private array $empty = [];
 
-	/** @param array<int,object> $instances */
+	/**
+	 * @param array<int,object> $instances
+	 */
 	public function __construct(array $instances) { $this->instances = $instances; }
 	public function instantiate(string $class) { return null; }
 	public function instantiateWith(string $class, array $arguments = []) { return null; }
@@ -57,7 +63,16 @@ final class NotificationTestClassMap implements IClassMap {
 	public function &getInstancesByAppInterface($app, $interface, $retry = false) { return $this->empty; }
 	public function &getInstanceByAppName($app, $name, $retry = false) { $result = null; return $result; }
 	public function getClassByInterfaceName(string $interface, string $name): ?string { return null; }
-	public function &getInstanceByInterfaceName($interface, $name, $retry = false) { $result = null; return $result; }
-	public function &getInstanceByAppInterfaceName($app, $interface, $name, $retry = false) { $result = null; return $result; }
+	public function &getInstanceByInterfaceName(
+		$interface,
+		$name,
+		$retry = false
+	) { $result = null; return $result; }
+	public function &getInstanceByAppInterfaceName(
+		$app,
+		$interface,
+		$name,
+		$retry = false
+	) { $result = null; return $result; }
 	public function getPlugins() { return []; }
 }

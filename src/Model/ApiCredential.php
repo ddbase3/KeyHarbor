@@ -8,10 +8,10 @@
  * Authorization and credential subjects follow existing shared contracts.
  *
  * Developed by Daniel Dahme
- * Licensed under GPL-3.0
+ * Licensed under GPL-3.0-or-later
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/keyharbor
  * https://github.com/ddbase3/KeyHarbor
  **********************************************************************/
 
@@ -27,13 +27,19 @@ final class ApiCredential {
 
 	private const SERVICE_ID_PATTERN = '/^[a-z0-9][a-z0-9._:-]*$/';
 
-	/** @var array<int,string> */
+	/**
+	 * @var array<int,string>
+	 */
 	private readonly array $serviceIds;
 
-	/** @var array<string,array<int,string>> */
+	/**
+	 * @var array<string,array<int,string>>
+	 */
 	private readonly array $operationGrants;
 
-	/** @var array<string,array<string,array<string,mixed>>> */
+	/**
+	 * @var array<string,array<string,array<string,mixed>>>
+	 */
 	private readonly array $resourceConstraints;
 
 	private readonly CredentialSubject $subject;
@@ -89,7 +95,12 @@ final class ApiCredential {
 		if ($this->createdAt <= 0) {
 			throw new InvalidArgumentException('Credential creation timestamps must be positive.');
 		}
-		foreach ([$this->expiresAt, $this->revokedAt, $this->warningNotifiedAt, $this->expiryNotifiedAt] as $timestamp) {
+		foreach ([
+			$this->expiresAt,
+			$this->revokedAt,
+			$this->warningNotifiedAt,
+			$this->expiryNotifiedAt
+		] as $timestamp) {
 			if ($timestamp !== null && $timestamp <= 0) {
 				throw new InvalidArgumentException('Credential lifecycle timestamps must be positive when present.');
 			}
@@ -120,7 +131,11 @@ final class ApiCredential {
 
 		$normalizedOperations = [];
 		foreach ($operationGrants as $serviceId => $operations) {
-			if (!is_string($serviceId) || !in_array($serviceId, $serviceIds, true) || !is_array($operations)) {
+			if (!is_string($serviceId) || !in_array(
+				$serviceId,
+				$serviceIds,
+				true
+			) || !is_array($operations)) {
 				throw new InvalidArgumentException('Operation grants must belong to selected services.');
 			}
 			$unique = [];
@@ -150,7 +165,11 @@ final class ApiCredential {
 				throw new InvalidArgumentException('Resource constraints require a granted service.');
 			}
 			foreach ($byOperation as $operation => $constraint) {
-				if (!in_array($operation, $normalizedOperations[$serviceId], true) || !is_array($constraint)) {
+				if (!in_array(
+					$operation,
+					$normalizedOperations[$serviceId],
+					true
+				) || !is_array($constraint)) {
 					throw new InvalidArgumentException('Resource constraints require a granted operation.');
 				}
 			}
@@ -177,17 +196,23 @@ final class ApiCredential {
 		return $this->subject->isService();
 	}
 
-	/** @return array<string,array<int,string>> Exact per-service operation grants. */
+	/**
+	 * @return array<string,array<int,string>> Exact per-service operation grants.
+	 */
 	public function getOperationGrants(): array {
 		return $this->operationGrants;
 	}
 
-	/** @return array<string,array<string,array<string,mixed>>> */
+	/**
+	 * @return array<string,array<string,array<string,mixed>>>
+	 */
 	public function getResourceConstraints(): array {
 		return $this->resourceConstraints;
 	}
 
-	/** @return array<string,mixed>|null */
+	/**
+	 * @return array<string,mixed>|null
+	 */
 	public function getResourceConstraint(string $serviceId, string $operation): ?array {
 		return $this->resourceConstraints[$serviceId][$operation] ?? null;
 	}
@@ -316,7 +341,7 @@ final class ApiCredential {
 			$serviceIds,
 			$this->subject,
 			$operationGrants ?? array_intersect_key($this->operationGrants, array_flip($serviceIds)),
-		$resourceConstraints ?? array_intersect_key($this->resourceConstraints, array_flip($serviceIds))
+			$resourceConstraints ?? array_intersect_key($this->resourceConstraints, array_flip($serviceIds))
 		);
 	}
 

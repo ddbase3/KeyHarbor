@@ -8,10 +8,10 @@
  * Authorization and credential subjects follow existing shared contracts.
  *
  * Developed by Daniel Dahme
- * Licensed under GPL-3.0
+ * Licensed under GPL-3.0-or-later
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/keyharbor
  * https://github.com/ddbase3/KeyHarbor
  **********************************************************************/
 
@@ -44,10 +44,12 @@ final class CredentialSecretCipherTest extends TestCase {
 	public function testKeepsEnvAndFileConfigValueCompatibility(): void {
 		$resolver = new CipherTestConfigValueResolver(base64_encode(str_repeat('e', 32)));
 		$cipher = new CredentialSecretCipher(
-			new CipherTestConfiguration([
-				'mode' => 'env',
-				'name' => 'KEYHARBOR_TEST_KEY'
-			]),
+			new CipherTestConfiguration(
+				[
+					'mode' => 'env',
+					'name' => 'KEYHARBOR_TEST_KEY'
+				]
+			),
 			$resolver
 		);
 
@@ -73,10 +75,12 @@ final class CredentialSecretCipherTest extends TestCase {
 
 	public function testRejectsUnsupportedConfigValueMode(): void {
 		$cipher = new CredentialSecretCipher(
-			new CipherTestConfiguration([
-				'mode' => 'fixed',
-				'value' => base64_encode(str_repeat('f', 32))
-			]),
+			new CipherTestConfiguration(
+				[
+					'mode' => 'fixed',
+					'value' => base64_encode(str_repeat('f', 32))
+				]
+			),
 			new CipherTestConfigValueResolver()
 		);
 

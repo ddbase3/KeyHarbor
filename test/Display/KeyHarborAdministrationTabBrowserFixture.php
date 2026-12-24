@@ -1,5 +1,20 @@
 <?php declare(strict_types=1);
 
+/***********************************************************************
+ * This file is part of KeyHarbor for BASE3 Framework.
+ *
+ * KeyHarbor manages durable API credentials for BASE3 applications.
+ * It provides secure credential lifecycle and encryption profiles.
+ * Authorization and credential subjects follow existing shared contracts.
+ *
+ * Developed by Daniel Dahme
+ * Licensed under GPL-3.0-or-later
+ * https://www.gnu.org/licenses/gpl-3.0.en.html
+ *
+ * https://base3.de/v/keyharbor
+ * https://github.com/ddbase3/KeyHarbor
+ **********************************************************************/
+
 namespace Base3\KeyHarbor\Test\Display;
 
 // CLI-only fixture for the real ClientStack tab-control template.
@@ -17,10 +32,37 @@ final class KeyHarborAdministrationTabBrowserFixture {
 		];
 		$this->_ = [
 			'controlId' => 'keyharbor-fixture-tabs',
-			'translations' => ['primary_navigation' => 'Settings', 'secondary_navigation' => 'Sections', 'more_tabs' => 'More', 'loading' => 'Loading', 'load_failed' => 'Tab failed'],
+			'translations' => [
+				'primary_navigation' => 'Settings',
+				'secondary_navigation' => 'Sections',
+				'more_tabs' => 'More',
+				'loading' => 'Loading',
+				'load_failed' => 'Tab failed'
+			],
 			'tabs' => [
 				['name' => 'provider', 'label' => 'Provider', 'displays' => [$display('llm', 'LLMs')]],
-				['name' => 'credentials', 'label' => 'Credentials', 'displays' => [$display('personal', 'My API credentials'), $display('admin', 'Administration'), $display('service', 'Service Credentials'), $display('encryption', 'Encryption profiles')]],
+				[
+					'name' => 'credentials',
+					'label' => 'Credentials',
+					'displays' => [
+						$display(
+							'personal',
+							'My API credentials'
+						),
+						$display(
+							'admin',
+							'Administration'
+						),
+						$display(
+							'service',
+							'Service Credentials'
+						),
+						$display(
+							'encryption',
+							'Encryption profiles'
+						)
+					]
+				],
 				['name' => 'other', 'label' => 'Other', 'displays' => [$display('other', 'Other')]]
 			],
 			'activeTab' => $active === 'llm' ? 'provider' : 'credentials',

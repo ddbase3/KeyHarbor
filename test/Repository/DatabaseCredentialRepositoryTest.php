@@ -8,10 +8,10 @@
  * Authorization and credential subjects follow existing shared contracts.
  *
  * Developed by Daniel Dahme
- * Licensed under GPL-3.0
+ * Licensed under GPL-3.0-or-later
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/keyharbor
  * https://github.com/ddbase3/KeyHarbor
  **********************************************************************/
 
@@ -42,9 +42,25 @@ final class DatabaseCredentialRepositoryTest extends TestCase {
 		$database = new RepositoryTestDatabase();
 		$repo = new DatabaseCredentialRepository($database);
 		$credential = new ApiCredential(
-			str_repeat('a', 32), str_repeat('b', 20), '42', 'admin', 'Admin', '', 'en',
-			'Contourz', str_repeat('c', 64), true, 'encrypted', 'nonce', 1000, null, null, null, null,
-			['example:read'], new \Base3\CredentialFoundation\Dto\CredentialSubject('service', 'contourz'),
+			str_repeat('a', 32),
+			str_repeat('b', 20),
+			'42',
+			'admin',
+			'Admin',
+			'',
+			'en',
+			'Contourz',
+			str_repeat('c', 64),
+			true,
+			'encrypted',
+			'nonce',
+			1000,
+			null,
+			null,
+			null,
+			null,
+			['example:read'],
+			new \Base3\CredentialFoundation\Dto\CredentialSubject('service', 'contourz'),
 			['example:read' => ['getEntries']]
 		);
 		$repo->insert($credential);
@@ -210,7 +226,9 @@ final class DatabaseCredentialRepositoryTest extends TestCase {
 		);
 	}
 
-	/** @return array<string,mixed> */
+	/**
+	 * @return array<string,mixed>
+	 */
 	private function row(bool $revoked = false): array {
 		return [
 			'id' => str_repeat('a', 32),

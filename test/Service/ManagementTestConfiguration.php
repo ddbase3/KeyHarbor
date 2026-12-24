@@ -8,10 +8,10 @@
  * Authorization and credential subjects follow existing shared contracts.
  *
  * Developed by Daniel Dahme
- * Licensed under GPL-3.0
+ * Licensed under GPL-3.0-or-later
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/keyharbor
  * https://github.com/ddbase3/KeyHarbor
  **********************************************************************/
 
@@ -59,7 +59,10 @@ final class ManagementTestConfiguration implements IConfiguration {
 	public function getBool(string $group, string $key, bool $default = false): bool { return $default; }
 	public function getArray(string $group, string $key, array $default = []): array { return $default; }
 	public function hasGroup(string $group): bool { return $group === 'keyharbor'; }
-	public function hasValue(string $group, string $key): bool { return $group === 'keyharbor' && $key === 'hmac_master_key'; }
+	public function hasValue(
+		string $group,
+		string $key
+	): bool { return $group === 'keyharbor' && $key === 'hmac_master_key'; }
 	public function setValue(string $group, string $key, $value): void {}
 	public function setGroup(string $group, array $values, bool $merge = true): void {}
 	public function setMany(array $data, bool $merge = true): void {}

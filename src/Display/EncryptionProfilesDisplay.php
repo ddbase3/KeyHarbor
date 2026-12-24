@@ -8,10 +8,10 @@
  * Authorization and credential subjects follow existing shared contracts.
  *
  * Developed by Daniel Dahme
- * Licensed under GPL-3.0
+ * Licensed under GPL-3.0-or-later
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/keyharbor
  * https://github.com/ddbase3/KeyHarbor
  **********************************************************************/
 
@@ -34,7 +34,9 @@ use Base3\KeyHarbor\Service\CredentialManagementService;
 use Base3\KeyHarbor\Service\EncryptionProfileService;
 use Throwable;
 
-/** One standalone BASE3 administration view for encryption profiles. */
+/**
+ * One standalone BASE3 administration view for encryption profiles.
+ */
 final class EncryptionProfilesDisplay implements IDisplay {
 
 	public function __construct(
@@ -55,10 +57,12 @@ final class EncryptionProfilesDisplay implements IDisplay {
 	public function setData($data) {}
 
 	public function getOutput(string $out = 'html', bool $final = false): string {
-		if (!$this->settingsAuthorization->decide(new AuthorizationRequest(
-			$this->settingsAuthorization->getDefaultAuthority(),
-			Permission::for('feature', \Base3\KeyHarbor\SettingsTab\EncryptionprofilesSettingsTab::getName())
-		))->isAllowed()) {
+		if (!$this->settingsAuthorization->decide(
+			new AuthorizationRequest(
+				$this->settingsAuthorization->getDefaultAuthority(),
+				Permission::for('feature', \Base3\KeyHarbor\SettingsTab\EncryptionprofilesSettingsTab::getName())
+			)
+		)->isAllowed()) {
 			http_response_code(403);
 			return '';
 		}
@@ -89,7 +93,10 @@ final class EncryptionProfilesDisplay implements IDisplay {
 		} catch (CredentialManagementException $exception) {
 			$errorCode = $exception->getReason();
 		} catch (Throwable $exception) {
-			$this->logger->error('KeyHarbor encryption administration unavailable: ' . $exception->getMessage(), ['scope' => 'keyharbor']);
+			$this->logger->error(
+				'KeyHarbor encryption administration unavailable: ' . $exception->getMessage(),
+				['scope' => 'keyharbor']
+			);
 			$errorCode = 'unavailable';
 		}
 
@@ -97,12 +104,27 @@ final class EncryptionProfilesDisplay implements IDisplay {
 		$this->view->assign('errorCode', $errorCode);
 		$this->view->assign('translations', $translations);
 		$this->view->assign('service', $this->links->getLink(['name' => self::getName(), 'out' => 'json']));
-		$this->view->assign('cssUrl', $this->assets->resolve('plugin/KeyHarbor/assets/keyharbor/keyharbor.css'));
+		$this->view->assign(
+			'cssUrl',
+			$this->assets->resolve('plugin/KeyHarbor/assets/keyharbor/keyharbor.css')
+		);
 		$this->view->assign('methods', $methods);
-		$this->view->assign('gridCssUrl', $this->assets->resolve('plugin/ClientStack/assets/modulargrid/styles/modulargrid.css'));
-		$this->view->assign('gridJsUrl', $this->assets->resolve('plugin/ClientStack/assets/modulargrid/index.js'));
-		$this->view->assign('dialogCssUrl', $this->assets->resolve('plugin/ClientStack/assets/modulardialog/styles/modulardialog.css'));
-		$this->view->assign('dialogJsUrl', $this->assets->resolve('plugin/ClientStack/assets/modulardialog/index.js'));
+		$this->view->assign(
+			'gridCssUrl',
+			$this->assets->resolve('plugin/ClientStack/assets/modulargrid/styles/modulargrid.css')
+		);
+		$this->view->assign(
+			'gridJsUrl',
+			$this->assets->resolve('plugin/ClientStack/assets/modulargrid/index.js')
+		);
+		$this->view->assign(
+			'dialogCssUrl',
+			$this->assets->resolve('plugin/ClientStack/assets/modulardialog/styles/modulardialog.css')
+		);
+		$this->view->assign(
+			'dialogJsUrl',
+			$this->assets->resolve('plugin/ClientStack/assets/modulardialog/index.js')
+		);
 		return $this->view->loadTemplate();
 	}
 
@@ -130,27 +152,43 @@ final class EncryptionProfilesDisplay implements IDisplay {
 				$this->encryption->saveProfileForAdmin($data);
 				$response = ['ok' => true];
 			} elseif ($mode === 'rotate') {
-				$keyId = $this->encryption->rotateFixedKeyForAdmin($this->readString($body, 'profile_id'));
+				$keyId = $this->encryption->rotateFixedKeyForAdmin(
+					$this->readString(
+						$body,
+						'profile_id'
+					)
+				);
 				$response = ['ok' => true, 'key_id' => $keyId];
 			} else {
 				throw new InvalidArgumentException('Unsupported KeyHarbor encryption administration operation.');
 			}
 		} catch (CredentialHmacConfigurationException $exception) {
-			$this->logger->warning('KeyHarbor encryption master key configuration unavailable: ' . $exception->getMessage(), [
-				'scope' => 'keyharbor'
-			]);
+			$this->logger->warning(
+				'KeyHarbor encryption master key configuration unavailable: ' . $exception->getMessage(),
+				[
+					'scope' => 'keyharbor'
+				]
+			);
 			$response = ['ok' => false, 'error_code' => 'hmac_configuration'];
 		} catch (CredentialManagementException $exception) {
 			$response = ['ok' => false, 'error_code' => $exception->getReason()];
 		} catch (EncryptionProfileValidationException $exception) {
-			$response = ['ok' => false, 'error_code' => 'validation', 'validation_reason' => $exception->getReason()];
+			$response = [
+				'ok' => false,
+				'error_code' => 'validation',
+				'validation_reason' => $exception->getReason()
+			];
 		} catch (InvalidArgumentException $exception) {
 			$response = ['ok' => false, 'error_code' => 'validation'];
 		} catch (Throwable $exception) {
 			$errorId = bin2hex(random_bytes(6));
-			$this->logger->error('KeyHarbor encryption administration request failed: ' . $exception->getMessage(), [
-				'scope' => 'keyharbor', 'error_id' => $errorId
-			]);
+			$this->logger->error(
+				'KeyHarbor encryption administration request failed: ' . $exception->getMessage(),
+				[
+					'scope' => 'keyharbor',
+					'error_id' => $errorId
+				]
+			);
 			$response = ['ok' => false, 'error_code' => 'internal_error', 'error_id' => $errorId];
 		}
 		if ($final && !headers_sent()) {
@@ -160,7 +198,9 @@ final class EncryptionProfilesDisplay implements IDisplay {
 		return (string)json_encode($response, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 	}
 
-	/** @param array<string,mixed> $body */
+	/**
+	 * @param array<string,mixed> $body
+	 */
 	private function readString(array $body, string $key): string {
 		$value = $body[$key] ?? '';
 		return is_string($value) ? trim($value) : '';

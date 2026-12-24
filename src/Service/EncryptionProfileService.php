@@ -8,10 +8,10 @@
  * Authorization and credential subjects follow existing shared contracts.
  *
  * Developed by Daniel Dahme
- * Licensed under GPL-3.0
+ * Licensed under GPL-3.0-or-later
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/keyharbor
  * https://github.com/ddbase3/KeyHarbor
  **********************************************************************/
 
@@ -92,7 +92,9 @@ final class EncryptionProfileService implements IEncryptionProfileService {
 		return $this->resolveStoredKey($matched, $keyId);
 	}
 
-	/** @return string[] */
+	/**
+	 * @return string[]
+	 */
 	public function getMethodsForAdmin(): array {
 		$this->management->assertCurrentUserAdmin();
 		$methods = array_keys($this->getMethodMap());
@@ -115,7 +117,14 @@ final class EncryptionProfileService implements IEncryptionProfileService {
 	 * @throws InvalidArgumentException For unsupported query values
 	 * @throws RuntimeException If the inventory cannot be read
 	 */
-	public function listProfilesForAdmin(int $page = 1, int $pageSize = 50, string $search = '', string $sort = 'id', string $direction = 'asc', string $method = ''): array {
+	public function listProfilesForAdmin(
+		int $page = 1,
+		int $pageSize = 50,
+		string $search = '',
+		string $sort = 'id',
+		string $direction = 'asc',
+		string $method = ''
+	): array {
 		$this->management->assertCurrentUserAdmin();
 		if ($page < 1 || $pageSize < 1 || $pageSize > 200 || strlen($search) > 512 || strlen($method) > 128
 			|| !in_array($sort, ['id', 'label', 'method', 'key_id', 'key_count'], true)
@@ -129,20 +138,35 @@ final class EncryptionProfileService implements IEncryptionProfileService {
 			}
 			if ($method !== '' && ($data['method'] ?? null) !== $method) continue;
 			$row = [
-				'id' => (string)$id, 'label' => (string)($data['label'] ?? ''),
-				'method' => (string)($data['method'] ?? ''), 'key_id' => (string)($data['key_id'] ?? ''),
+				'id' => (string)$id,
+				'label' => (string)($data['label'] ?? ''),
+				'method' => (string)($data['method'] ?? ''),
+				'key_id' => (string)($data['key_id'] ?? ''),
 				'key_count' => count($data['keys'])
 			];
-			if ($search !== '' && !array_filter($row, static fn($value): bool => stripos((string)$value, $search) !== false)) continue;
+			if ($search !== '' && !array_filter(
+				$row,
+				static fn($value): bool => stripos(
+					(string)$value,
+					$search
+				) !== false
+			)) continue;
 			$row['data'] = $data;
 			$rows[] = $row;
 		}
-		usort($rows, static function(array $a, array $b) use ($sort, $direction): int {
+		usort(
+			$rows,
+			static function(array $a, array $b) use ($sort, $direction): int {
 			$cmp = $sort === 'key_count' ? $a[$sort] <=> $b[$sort] : strcasecmp($a[$sort], $b[$sort]);
 			return ($direction === 'desc' ? -1 : 1) * ($cmp ?: strcmp($a['id'], $b['id']));
-		});
+		}
+		);
 		$total = count($rows);
-		$pageRows = $page > (int)ceil($total / $pageSize) ? [] : array_slice($rows, ($page - 1) * $pageSize, $pageSize);
+		$pageRows = $page > (int)ceil($total / $pageSize) ? [] : array_slice(
+			$rows,
+			($page - 1) * $pageSize,
+			$pageSize
+		);
 		$profiles = [];
 		foreach ($pageRows as $entry) {
 			$id = $entry['id'];
@@ -190,12 +214,18 @@ final class EncryptionProfileService implements IEncryptionProfileService {
 		$method = $input['method'] ?? null;
 		$activeId = $input['key_id'] ?? null;
 		if ($label === '' || strlen($label) > 200 || !is_string($method) || !is_string($activeId)) {
-			throw new EncryptionProfileValidationException('profile_fields', 'Profile label, method and active key ID are required.');
+			throw new EncryptionProfileValidationException(
+				'profile_fields',
+				'Profile label, method and active key ID are required.'
+			);
 		}
 		$this->requireMethod($method);
 		$old = $this->settings->get(self::PROFILE_GROUP, $id);
 		if ($old !== [] && ($old['method'] ?? null) !== $method) {
-			throw new EncryptionProfileValidationException('method_immutable', 'The encryption method of an existing profile cannot be changed. Create another profile.');
+			throw new EncryptionProfileValidationException(
+				'method_immutable',
+				'The encryption method of an existing profile cannot be changed. Create another profile.'
+			);
 		}
 		$incoming = $input['keys'] ?? null;
 		if (!is_array($incoming) || !array_is_list($incoming)) {
@@ -212,17 +242,26 @@ final class EncryptionProfileService implements IEncryptionProfileService {
 		$keys = [];
 		foreach ($incoming as $entry) {
 			if (!is_array($entry)) {
-				throw new EncryptionProfileValidationException('invalid_key_entry', 'Invalid key entry.');
+				throw new EncryptionProfileValidationException(
+					'invalid_key_entry',
+					'Invalid key entry.'
+				);
 			}
 			$mode = $entry['mode'] ?? null;
 			if (!is_string($mode) || !in_array($mode, ['fixed', 'env', 'file', 'configuration'], true)) {
-				throw new EncryptionProfileValidationException('unsupported_source', 'Unsupported encryption key source.');
+				throw new EncryptionProfileValidationException(
+					'unsupported_source',
+					'Unsupported encryption key source.'
+				);
 			}
 			$keyId = ($mode === 'fixed' && ($entry['id'] ?? null) === '')
 				? $this->generateNewKeyId($keys)
 				: $this->assertId($entry['id'] ?? null);
 			if (isset($keys[$keyId])) {
-				throw new EncryptionProfileValidationException('duplicate_key_id', 'Duplicate key ID within the profile.');
+				throw new EncryptionProfileValidationException(
+					'duplicate_key_id',
+					'Duplicate key ID within the profile.'
+				);
 			}
 			if ($old === [] && count($incoming) === 1 && $activeId === '') {
 				$activeId = $keyId;
@@ -230,17 +269,29 @@ final class EncryptionProfileService implements IEncryptionProfileService {
 			$previous = $previousKeys[$keyId] ?? null;
 			if ($previous !== null) {
 				if (!is_array($previous) || ($previous['mode'] ?? null) !== $mode) {
-					throw new EncryptionProfileValidationException('key_immutable', 'Persisted encryption keys are immutable.');
+					throw new EncryptionProfileValidationException(
+						'key_immutable',
+						'Persisted encryption keys are immutable.'
+					);
 				}
 				if ($mode === 'fixed') {
 					if (($entry['secret'] ?? '') !== '') {
-						throw new EncryptionProfileValidationException('fixed_immutable', 'Persisted encryption secrets cannot be replaced. Rotate the key.');
+						throw new EncryptionProfileValidationException(
+							'fixed_immutable',
+							'Persisted encryption secrets cannot be replaced. Rotate the key.'
+						);
 					}
 				} else {
-					$fields = $mode === 'env' ? ['name'] : ($mode === 'file' ? ['path'] : ['group', 'key']);
+					$fields = $mode === 'env' ? ['name'] : ($mode === 'file' ? ['path'] : [
+						'group',
+						'key'
+					]);
 					foreach ($fields as $field) {
 						if (!is_string($entry[$field] ?? null) || trim($entry[$field]) !== ($previous[$field] ?? null)) {
-							throw new EncryptionProfileValidationException('source_immutable', 'Persisted encryption key sources cannot be changed.');
+							throw new EncryptionProfileValidationException(
+								'source_immutable',
+								'Persisted encryption key sources cannot be changed.'
+							);
 						}
 					}
 				}
@@ -249,7 +300,10 @@ final class EncryptionProfileService implements IEncryptionProfileService {
 			}
 			if ($mode === 'fixed') {
 				if (($entry['secret'] ?? '') !== '') {
-					throw new EncryptionProfileValidationException('fixed_managed', 'Fixed encryption keys are generated by KeyHarbor, not entered manually.');
+					throw new EncryptionProfileValidationException(
+						'fixed_managed',
+						'Fixed encryption keys are generated by KeyHarbor, not entered manually.'
+					);
 				}
 				$keys[$keyId] = $this->createEncryptedFixedKey();
 			} else {
@@ -258,14 +312,20 @@ final class EncryptionProfileService implements IEncryptionProfileService {
 				foreach ($fields as $field) {
 						$value = $entry[$field] ?? null;
 					if (!is_string($value) || trim($value) === '') {
-							throw new EncryptionProfileValidationException('source_fields_required', 'Encryption key source is missing a required field.');
+							throw new EncryptionProfileValidationException(
+								'source_fields_required',
+								'Encryption key source is missing a required field.'
+							);
 						}
 					$keys[$keyId][$field] = trim($value);
 				}
 			}
 		}
 		if ($activeId === '' || !isset($keys[$activeId])) {
-			throw new EncryptionProfileValidationException('active_key_missing', 'The active key ID must reference a configured key.');
+			throw new EncryptionProfileValidationException(
+				'active_key_missing',
+				'The active key ID must reference a configured key.'
+			);
 		}
 		$this->assertId($activeId);
 		foreach ($this->profiles() as $otherId => $otherProfile) {
@@ -274,21 +334,31 @@ final class EncryptionProfileService implements IEncryptionProfileService {
 			}
 			foreach (array_keys($keys) as $keyId) {
 				if (array_key_exists($keyId, (array)($otherProfile['keys'] ?? []))) {
-					throw new EncryptionProfileValidationException('key_id_global_duplicate', 'Encryption key IDs must be globally unique.');
+					throw new EncryptionProfileValidationException(
+						'key_id_global_duplicate',
+						'Encryption key IDs must be globally unique.'
+					);
 				}
 			}
 		}
 		foreach (array_keys($previousKeys) as $previousId) {
 			if (!array_key_exists($previousId, $keys)) {
-				throw new EncryptionProfileValidationException('stored_key_missing', 'Persisted encryption keys cannot be removed.');
+				throw new EncryptionProfileValidationException(
+					'stored_key_missing',
+					'Persisted encryption keys cannot be removed.'
+				);
 			}
 		}
-		$this->settings->set(self::PROFILE_GROUP, $id, [
-			'label' => $label,
-			'method' => $method,
-			'key_id' => $activeId,
-			'keys' => $keys
-		]);
+		$this->settings->set(
+			self::PROFILE_GROUP,
+			$id,
+			[
+				'label' => $label,
+				'method' => $method,
+				'key_id' => $activeId,
+				'keys' => $keys
+			]
+		);
 		$this->settings->save();
 	}
 
@@ -307,7 +377,10 @@ final class EncryptionProfileService implements IEncryptionProfileService {
 		$profile = $this->requireProfile($this->assertId($id));
 		$active = $profile['key_id'] ?? null;
 		if (!is_string($active) || ($profile['keys'][$active]['mode'] ?? null) !== 'fixed') {
-			throw new EncryptionProfileValidationException('rotation_requires_fixed', 'Only profiles with an active fixed key support automatic rotation.');
+			throw new EncryptionProfileValidationException(
+				'rotation_requires_fixed',
+				'Only profiles with an active fixed key support automatic rotation.'
+			);
 		}
 		$newId = $this->generateNewKeyId();
 		$profile['keys'][$newId] = $this->createEncryptedFixedKey();
@@ -334,7 +407,9 @@ final class EncryptionProfileService implements IEncryptionProfileService {
 		return $id;
 	}
 
-	/** @return array{mode:string,ciphertext:string,nonce:string} */
+	/**
+	 * @return array{mode:string,ciphertext:string,nonce:string}
+	 */
 	private function createEncryptedFixedKey(): array {
 		$secret = base64_encode(random_bytes(32));
 		$encrypted = $this->secretCipher->encrypt($secret);
@@ -345,12 +420,16 @@ final class EncryptionProfileService implements IEncryptionProfileService {
 		];
 	}
 
-	/** @return array<string,array<string,mixed>> */
+	/**
+	 * @return array<string,array<string,mixed>>
+	 */
 	private function profiles(): array {
 		return $this->settings->getGroup(self::PROFILE_GROUP);
 	}
 
-	/** @return array<string,mixed> */
+	/**
+	 * @return array<string,mixed>
+	 */
 	private function requireProfile(string $id): array {
 		$profile = $this->settings->get(self::PROFILE_GROUP, $id);
 		if ($profile === []) {
@@ -362,14 +441,19 @@ final class EncryptionProfileService implements IEncryptionProfileService {
 		return $profile;
 	}
 
-	/** @param array<string,mixed> $profile */
+	/**
+	 * @param array<string,mixed> $profile
+	 */
 	private function resolveStoredKey(array $profile, string $keyId): string {
 		$definition = $profile['keys'][$keyId] ?? null;
 		if (!is_array($definition)) {
 			throw new RuntimeException('Encryption key not available: ' . $keyId);
 		}
 		if (($definition['mode'] ?? null) === 'fixed') {
-			$secret = $this->secretCipher->decrypt((string)($definition['ciphertext'] ?? ''), (string)($definition['nonce'] ?? ''));
+			$secret = $this->secretCipher->decrypt(
+				(string)($definition['ciphertext'] ?? ''),
+				(string)($definition['nonce'] ?? '')
+			);
 		} else {
 			$mode = $definition['mode'] ?? null;
 			if (!in_array($mode, ['env', 'file', 'configuration'], true)) {
@@ -383,7 +467,9 @@ final class EncryptionProfileService implements IEncryptionProfileService {
 		return $secret;
 	}
 
-	/** @return array<string,ICrypt> */
+	/**
+	 * @return array<string,ICrypt>
+	 */
 	private function getMethodMap(): array {
 		$methods = [];
 		foreach ($this->classMap->getInstancesByInterface(ICrypt::class) as $candidate) {
@@ -407,7 +493,10 @@ final class EncryptionProfileService implements IEncryptionProfileService {
 
 	private function assertId(mixed $id): string {
 		if (!is_string($id) || !preg_match(self::ID_PATTERN, $id)) {
-			throw new EncryptionProfileValidationException('invalid_identifier', 'Invalid encryption identifier.');
+			throw new EncryptionProfileValidationException(
+				'invalid_identifier',
+				'Invalid encryption identifier.'
+			);
 		}
 		return $id;
 	}

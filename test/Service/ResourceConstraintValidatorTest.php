@@ -8,10 +8,10 @@
  * Authorization and credential subjects follow existing shared contracts.
  *
  * Developed by Daniel Dahme
- * Licensed under GPL-3.0
+ * Licensed under GPL-3.0-or-later
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/keyharbor
  * https://github.com/ddbase3/KeyHarbor
  **********************************************************************/
 
@@ -53,7 +53,15 @@ final class ResourceConstraintValidatorTest extends TestCase {
 
 	public function testRejectsNonObjectGroupChildren(): void {
 		foreach (['not-an-object', null, true, 4] as $invalid) {
-			$this->assertRejected($this->envelope(['kind' => 'all', 'nodes' => [$invalid]]), 'Invalid resource child.');
+			$this->assertRejected(
+				$this->envelope(
+					[
+						'kind' => 'all',
+						'nodes' => [$invalid]
+					]
+				),
+				'Invalid resource child.'
+			);
 		}
 	}
 
@@ -74,7 +82,13 @@ final class ResourceConstraintValidatorTest extends TestCase {
 			['kind' => 'either', 'nodes' => [[]]],
 			['kind' => 'compare'],
 			['kind' => 'compare', 'attribute' => 'tenant', 'operator' => 'eq'],
-			['kind' => 'compare', 'attribute' => 'tenant', 'operator' => 'eq', 'value' => 'x', 'extra' => true]
+			[
+				'kind' => 'compare',
+				'attribute' => 'tenant',
+				'operator' => 'eq',
+				'value' => 'x',
+				'extra' => true
+			]
 		] as $invalid) {
 			$this->assertRejected($this->envelope($invalid), 'Invalid resource comparison.');
 		}

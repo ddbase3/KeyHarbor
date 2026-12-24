@@ -8,10 +8,10 @@
  * Authorization and credential subjects follow existing shared contracts.
  *
  * Developed by Daniel Dahme
- * Licensed under GPL-3.0
+ * Licensed under GPL-3.0-or-later
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/keyharbor
  * https://github.com/ddbase3/KeyHarbor
  **********************************************************************/
 
@@ -24,11 +24,13 @@ use PHPUnit\Framework\TestCase;
 final class ApiCredentialTest extends TestCase {
 
 	public function testNormalizesServiceIdsAndLifecycleState(): void {
-		$credential = $this->credential([
-			'example:write',
-			'example:read',
-			'example:write'
-		]);
+		$credential = $this->credential(
+			[
+				'example:write',
+				'example:read',
+				'example:write'
+			]
+		);
 
 		self::assertSame(['example:read', 'example:write'], $credential->getServiceIds());
 		self::assertFalse($credential->isRevoked());
@@ -58,16 +60,56 @@ final class ApiCredentialTest extends TestCase {
 
 	public function testTechnicalCredentialKeepsSubjectAndExactOperationsThroughCopies(): void {
 		$credential = new ApiCredential(
-			str_repeat('a', 32), str_repeat('b', 20), '42', 'admin', 'Admin', 'admin@example.test', 'en',
-			'Contourz', str_repeat('c', 64), true, 'encrypted', 'nonce', 1000, null, null, null, null,
-			['memora:entries'], new \Base3\CredentialFoundation\Dto\CredentialSubject('service', 'contourz'),
+			str_repeat('a', 32),
+			str_repeat('b', 20),
+			'42',
+			'admin',
+			'Admin',
+			'admin@example.test',
+			'en',
+			'Contourz',
+			str_repeat('c', 64),
+			true,
+			'encrypted',
+			'nonce',
+			1000,
+			null,
+			null,
+			null,
+			null,
+			['memora:entries'],
+			new \Base3\CredentialFoundation\Dto\CredentialSubject(
+				'service',
+				'contourz'
+			),
 			['memora:entries' => ['getEntries']]
 		);
 		self::assertSame('contourz', $credential->getSubject()->getId());
 		self::assertSame('42', $credential->getOwnerUserId());
 		self::assertFalse($credential->hasOperation('memora:entries', 'deleteEntry'));
 		self::assertTrue($credential->hasOperation('memora:entries', 'getEntries'));
-		foreach ([$credential->withRevokedAt(2000), $credential->withManagementData('Changed', 'admin@example.test', 'en', null, ['memora:entries']), $credential->withRotatedSecret(str_repeat('d', 20), str_repeat('e', 64), 'new-encrypted', 'new-nonce')] as $copy) {
+		foreach ([
+			$credential->withRevokedAt(2000),
+			$credential->withManagementData(
+				'Changed',
+				'admin@example.test',
+				'en',
+				null,
+				['memora:entries']
+			),
+			$credential->withRotatedSecret(
+				str_repeat(
+					'd',
+					20
+				),
+				str_repeat(
+					'e',
+					64
+				),
+				'new-encrypted',
+				'new-nonce'
+			)
+		] as $copy) {
 			self::assertTrue($copy->isServiceCredential());
 			self::assertSame('contourz', $copy->getSubject()->getId());
 			self::assertFalse($copy->hasOperation('memora:entries', 'deleteEntry'));
@@ -77,9 +119,29 @@ final class ApiCredentialTest extends TestCase {
 	public function testRejectsServiceCredentialWithoutExactOperationGrants(): void {
 		$this->expectException(InvalidArgumentException::class);
 		new ApiCredential(
-			str_repeat('a', 32), str_repeat('b', 20), '42', 'admin', 'Admin', '', 'en',
-			'Contourz', str_repeat('c', 64), true, 'encrypted', 'nonce', 1000, null, null, null, null,
-			['memora:entries'], new \Base3\CredentialFoundation\Dto\CredentialSubject('service', 'contourz'), []
+			str_repeat('a', 32),
+			str_repeat('b', 20),
+			'42',
+			'admin',
+			'Admin',
+			'',
+			'en',
+			'Contourz',
+			str_repeat('c', 64),
+			true,
+			'encrypted',
+			'nonce',
+			1000,
+			null,
+			null,
+			null,
+			null,
+			['memora:entries'],
+			new \Base3\CredentialFoundation\Dto\CredentialSubject(
+				'service',
+				'contourz'
+			),
+			[]
 		);
 	}
 

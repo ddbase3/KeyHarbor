@@ -8,10 +8,10 @@
  * Authorization and credential subjects follow existing shared contracts.
  *
  * Developed by Daniel Dahme
- * Licensed under GPL-3.0
+ * Licensed under GPL-3.0-or-later
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/keyharbor
  * https://github.com/ddbase3/KeyHarbor
  **********************************************************************/
 
@@ -35,10 +35,14 @@ use PHPUnit\Framework\TestCase;
 
 final class AuthenticationTestRepository implements ICredentialRepository {
 
-	/** @var array<string,ApiCredential> */
+	/**
+	 * @var array<string,ApiCredential>
+	 */
 	private array $credentialsByPublicId = [];
 
-	/** @param array<int,ApiCredential> $credentials */
+	/**
+	 * @param array<int,ApiCredential> $credentials
+	 */
 	public function __construct(array $credentials) {
 		foreach ($credentials as $credential) {
 			$this->credentialsByPublicId[$credential->getPublicId()] = $credential;
@@ -72,10 +76,12 @@ final class AuthenticationTestRepository implements ICredentialRepository {
 
 	public function listByOwner(int|string $ownerUserId, ?array $query = null, ?int &$total = null): array {
 		if ($query !== null) { throw new \LogicException('Owner pages are not used in authentication tests.'); }
-		$rows = array_values(array_filter(
-			$this->credentialsByPublicId,
-			fn(ApiCredential $credential): bool => !$credential->isServiceCredential() && $credential->getOwnerUserId() === (string)$ownerUserId
-		));
+		$rows = array_values(
+			array_filter(
+				$this->credentialsByPublicId,
+				fn(ApiCredential $credential): bool => !$credential->isServiceCredential() && $credential->getOwnerUserId() === (string)$ownerUserId
+			)
+		);
 		$total = count($rows);
 		return $rows;
 	}
@@ -102,8 +108,11 @@ final class AuthenticationTestRepository implements ICredentialRepository {
 	}
 
 	public function erasePersonalForOwner(int|string $ownerUserId): void {
-		$this->credentialsByPublicId = array_filter($this->credentialsByPublicId, static fn(ApiCredential $credential): bool =>
-			$credential->isServiceCredential() || $credential->getOwnerUserId() !== (string)$ownerUserId);
+		$this->credentialsByPublicId = array_filter(
+			$this->credentialsByPublicId,
+			static fn(ApiCredential $credential): bool =>
+			$credential->isServiceCredential() || $credential->getOwnerUserId() !== (string)$ownerUserId
+		);
 	}
 
 	public function deleteRevoked(string $id): bool {

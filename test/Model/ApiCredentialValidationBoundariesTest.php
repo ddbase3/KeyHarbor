@@ -8,10 +8,10 @@
  * Authorization and credential subjects follow existing shared contracts.
  *
  * Developed by Daniel Dahme
- * Licensed under GPL-3.0
+ * Licensed under GPL-3.0-or-later
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/keyharbor
  * https://github.com/ddbase3/KeyHarbor
  **********************************************************************/
 
@@ -25,11 +25,18 @@ use PHPUnit\Framework\TestCase;
 final class ApiCredentialValidationBoundariesTest extends TestCase {
 
 	public function testAllPublicMetadataGettersPreserveTheirOriginalValues(): void {
-		$credential = $this->credential([
-			'ownerLogin' => 'operator', 'ownerName' => 'Operator Name',
-			'notificationAddress' => 'notify@example.invalid', 'notificationLanguage' => 'de',
-			'expiresAt' => 2000, 'revokedAt' => 2200, 'warningNotifiedAt' => 1500, 'expiryNotifiedAt' => 2100
-		]);
+		$credential = $this->credential(
+			[
+				'ownerLogin' => 'operator',
+				'ownerName' => 'Operator Name',
+				'notificationAddress' => 'notify@example.invalid',
+				'notificationLanguage' => 'de',
+				'expiresAt' => 2000,
+				'revokedAt' => 2200,
+				'warningNotifiedAt' => 1500,
+				'expiryNotifiedAt' => 2100
+			]
+		);
 		self::assertSame(str_repeat('a', 32), $credential->getId());
 		self::assertSame(str_repeat('b', 20), $credential->getPublicId());
 		self::assertSame('42', $credential->getOwnerUserId());
@@ -131,19 +138,35 @@ final class ApiCredentialValidationBoundariesTest extends TestCase {
 	public function testServiceCredentialCannotRunWithoutHmacOrExplicitMethods(): void {
 		$subject = new CredentialSubject(CredentialSubject::TYPE_SERVICE, 'service-one');
 		$this->assertInvalid(['subject' => $subject]);
-		$this->assertInvalid(['subject' => $subject, 'hmacEnabled' => true, 'secretCiphertext' => 'cipher', 'secretCipherNonce' => 'nonce']);
-		$this->assertInvalid([
-			'subject' => $subject, 'hmacEnabled' => true, 'secretCiphertext' => 'cipher', 'secretCipherNonce' => 'nonce',
-			'operationGrants' => ['example:read' => []]
-		]);
+		$this->assertInvalid(
+			[
+				'subject' => $subject,
+				'hmacEnabled' => true,
+				'secretCiphertext' => 'cipher',
+				'secretCipherNonce' => 'nonce'
+			]
+		);
+		$this->assertInvalid(
+			[
+				'subject' => $subject,
+				'hmacEnabled' => true,
+				'secretCiphertext' => 'cipher',
+				'secretCipherNonce' => 'nonce',
+				'operationGrants' => ['example:read' => []]
+			]
+		);
 	}
 
 	public function testTechnicalCredentialsUseExactGrantedOperationList(): void {
-		$credential = $this->credential([
-			'hmacEnabled' => true, 'secretCiphertext' => 'cipher', 'secretCipherNonce' => 'nonce',
-			'subject' => new CredentialSubject(CredentialSubject::TYPE_SERVICE, 'service-one'),
-			'operationGrants' => ['example:read' => ['write', 'read', 'read']]
-		]);
+		$credential = $this->credential(
+			[
+				'hmacEnabled' => true,
+				'secretCiphertext' => 'cipher',
+				'secretCipherNonce' => 'nonce',
+				'subject' => new CredentialSubject(CredentialSubject::TYPE_SERVICE, 'service-one'),
+				'operationGrants' => ['example:read' => ['write', 'read', 'read']]
+			]
+		);
 		self::assertTrue($credential->isServiceCredential());
 		self::assertTrue($credential->hasOperation('example:read', 'read'));
 		self::assertFalse($credential->hasOperation('example:read', 'delete'));
@@ -153,19 +176,49 @@ final class ApiCredentialValidationBoundariesTest extends TestCase {
 	}
 
 	public function testManagementCopyWithExplicitEmptyConstraintsRemovesOldConstraints(): void {
-		$expression = ['version' => 1, 'expression' => ['kind' => 'compare', 'attribute' => 'tenant', 'operator' => 'eq', 'value' => '42']];
-		$credential = $this->credential([
-			'operationGrants' => ['example:read' => ['getEntry']],
-			'resourceConstraints' => ['example:read' => ['getEntry' => $expression]]
-		]);
+		$expression = [
+			'version' => 1,
+			'expression' => [
+				'kind' => 'compare',
+				'attribute' => 'tenant',
+				'operator' => 'eq',
+				'value' => '42'
+			]
+		];
+		$credential = $this->credential(
+			[
+				'operationGrants' => ['example:read' => ['getEntry']],
+				'resourceConstraints' => ['example:read' => ['getEntry' => $expression]]
+			]
+		);
 		$copy = $credential->withManagementData('Changed', '', 'de', null, ['example:read'], null, []);
 		self::assertSame([], $copy->getResourceConstraints());
-		self::assertSame(['example:read' => ['getEntry' => $expression]], $credential->getResourceConstraints());
+		self::assertSame(
+			['example:read' => ['getEntry' => $expression]],
+			$credential->getResourceConstraints()
+		);
 	}
 
 	public function testRotationPreservesHmacSecretButReplacesEncryptedMaterial(): void {
-		$credential = $this->credential(['hmacEnabled' => true, 'secretCiphertext' => 'old-secret', 'secretCipherNonce' => 'old-nonce']);
-		$rotated = $credential->withRotatedSecret(str_repeat('d', 20), str_repeat('e', 64), 'new-secret', 'new-nonce');
+		$credential = $this->credential(
+			[
+				'hmacEnabled' => true,
+				'secretCiphertext' => 'old-secret',
+				'secretCipherNonce' => 'old-nonce'
+			]
+		);
+		$rotated = $credential->withRotatedSecret(
+			str_repeat(
+				'd',
+				20
+			),
+			str_repeat(
+				'e',
+				64
+			),
+			'new-secret',
+			'new-nonce'
+		);
 		self::assertSame('old-secret', $credential->getSecretCiphertext());
 		self::assertSame('new-secret', $rotated->getSecretCiphertext());
 		self::assertSame('new-nonce', $rotated->getSecretCipherNonce());
@@ -183,29 +236,32 @@ final class ApiCredentialValidationBoundariesTest extends TestCase {
 	}
 
 	private function credential(array $overrides = []): ApiCredential {
-		$values = array_replace([
-			'id' => str_repeat('a', 32),
-			'publicId' => str_repeat('b', 20),
-			'ownerUserId' => '42',
-			'ownerLogin' => 'user',
-			'ownerName' => 'User',
-			'notificationAddress' => '',
-			'notificationLanguage' => 'en',
-			'label' => 'An API key',
-			'secretHash' => str_repeat('c', 64),
-			'hmacEnabled' => false,
-			'secretCiphertext' => null,
-			'secretCipherNonce' => null,
-			'createdAt' => 1000,
-			'expiresAt' => null,
-			'revokedAt' => null,
-			'warningNotifiedAt' => null,
-			'expiryNotifiedAt' => null,
-			'serviceIds' => ['example:read'],
-			'subject' => null,
-			'operationGrants' => [],
-			'resourceConstraints' => []
-		], $overrides);
+		$values = array_replace(
+			[
+				'id' => str_repeat('a', 32),
+				'publicId' => str_repeat('b', 20),
+				'ownerUserId' => '42',
+				'ownerLogin' => 'user',
+				'ownerName' => 'User',
+				'notificationAddress' => '',
+				'notificationLanguage' => 'en',
+				'label' => 'An API key',
+				'secretHash' => str_repeat('c', 64),
+				'hmacEnabled' => false,
+				'secretCiphertext' => null,
+				'secretCipherNonce' => null,
+				'createdAt' => 1000,
+				'expiresAt' => null,
+				'revokedAt' => null,
+				'warningNotifiedAt' => null,
+				'expiryNotifiedAt' => null,
+				'serviceIds' => ['example:read'],
+				'subject' => null,
+				'operationGrants' => [],
+				'resourceConstraints' => []
+			],
+			$overrides
+		);
 		return new ApiCredential(...$values);
 	}
 }

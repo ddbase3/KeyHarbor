@@ -8,10 +8,10 @@
  * Authorization and credential subjects follow existing shared contracts.
  *
  * Developed by Daniel Dahme
- * Licensed under GPL-3.0
+ * Licensed under GPL-3.0-or-later
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/keyharbor
  * https://github.com/ddbase3/KeyHarbor
  **********************************************************************/
 
@@ -35,7 +35,12 @@ use PHPUnit\Framework\TestCase;
 
 final class AuthenticationTestConfigValueResolver implements IConfigValueResolver {
 	public static function getName(): string { return 'authenticationtestconfigvalueresolver'; }
-	public function resolve(array|string|int|float|bool|null $config): mixed { return base64_encode(str_repeat('h', 32)); }
+	public function resolve(array|string|int|float|bool|null $config): mixed { return base64_encode(
+		str_repeat(
+			'h',
+			32
+		)
+	); }
 	public function getModes(): array { return []; }
 	public function getModeSchema(string $mode): ?array { return null; }
 	public function getModeSchemas(): array { return []; }

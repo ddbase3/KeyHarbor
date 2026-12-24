@@ -8,10 +8,10 @@
  * Authorization and credential subjects follow existing shared contracts.
  *
  * Developed by Daniel Dahme
- * Licensed under GPL-3.0
+ * Licensed under GPL-3.0-or-later
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/keyharbor
  * https://github.com/ddbase3/KeyHarbor
  **********************************************************************/
 
@@ -37,13 +37,21 @@ use PHPUnit\Framework\TestCase;
 
 final class NotificationTestRepository implements ICredentialRepository {
 
-	/** @var array<int,ApiCredential> */
+	/**
+	 * @var array<int,ApiCredential>
+	 */
 	private array $expired;
-	/** @var array<int,ApiCredential> */
+	/**
+	 * @var array<int,ApiCredential>
+	 */
 	private array $expiring;
-	/** @var array<string,int> */
+	/**
+	 * @var array<string,int>
+	 */
 	public array $warningMarks = [];
-	/** @var array<string,int> */
+	/**
+	 * @var array<string,int>
+	 */
 	public array $expiryMarks = [];
 	public int $findCalls = 0;
 
@@ -60,16 +68,26 @@ final class NotificationTestRepository implements ICredentialRepository {
 	public function getById(string $id): ?ApiCredential { return null; }
 	public function getByPublicId(string $publicId): ?ApiCredential { return null; }
 	public function getByOwner(string $id, int|string $ownerUserId): ?ApiCredential { return null; }
-	public function listByOwner(int|string $ownerUserId, ?array $query = null, ?int &$total = null): array { $total = 0; return []; }
+	public function listByOwner(
+		int|string $ownerUserId,
+		?array $query = null,
+		?int &$total = null
+	): array { $total = 0; return []; }
 	public function listAll(?array $query = null, ?int &$total = null): array { $total = 0; return []; }
 	public function update(ApiCredential $credential): bool { return false; }
 	public function updateForOwner(ApiCredential $credential, int|string $ownerUserId): bool { return false; }
 
 	public function erasePersonalForOwner(int|string $ownerUserId): void {
-		$this->expired = array_filter($this->expired, static fn(ApiCredential $credential): bool =>
-			$credential->isServiceCredential() || $credential->getOwnerUserId() !== (string)$ownerUserId);
-		$this->expiring = array_filter($this->expiring, static fn(ApiCredential $credential): bool =>
-			$credential->isServiceCredential() || $credential->getOwnerUserId() !== (string)$ownerUserId);
+		$this->expired = array_filter(
+			$this->expired,
+			static fn(ApiCredential $credential): bool =>
+			$credential->isServiceCredential() || $credential->getOwnerUserId() !== (string)$ownerUserId
+		);
+		$this->expiring = array_filter(
+			$this->expiring,
+			static fn(ApiCredential $credential): bool =>
+			$credential->isServiceCredential() || $credential->getOwnerUserId() !== (string)$ownerUserId
+		);
 	}
 
 	public function deleteRevoked(string $id): bool { return false; }

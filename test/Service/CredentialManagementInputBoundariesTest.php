@@ -8,10 +8,10 @@
  * Authorization and credential subjects follow existing shared contracts.
  *
  * Developed by Daniel Dahme
- * Licensed under GPL-3.0
+ * Licensed under GPL-3.0-or-later
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/keyharbor
  * https://github.com/ddbase3/KeyHarbor
  **********************************************************************/
 
@@ -33,12 +33,20 @@ final class CredentialManagementInputBoundariesTest extends TestCase {
 	public function testMissingUserFailsClosedForCurrentUserAndAdminChecks(): void {
 		[$service, $repository] = $this->service(null, true);
 		self::assertFalse($service->isCurrentUserAdmin());
-		foreach (['getCurrentUser', 'assertCurrentUserAdmin', 'listForCurrentUser', 'listAllForAdmin'] as $method) {
+		foreach ([
+			'getCurrentUser',
+			'assertCurrentUserAdmin',
+			'listForCurrentUser',
+			'listAllForAdmin'
+		] as $method) {
 			try {
 				$service->$method();
 				self::fail('Unauthenticated actor was allowed: ' . $method);
 			} catch (CredentialManagementException $exception) {
-				self::assertSame(CredentialManagementException::NOT_AUTHENTICATED, $exception->getReason());
+				self::assertSame(
+					CredentialManagementException::NOT_AUTHENTICATED,
+					$exception->getReason()
+				);
 			}
 		}
 		self::assertSame([], $repository->listAll());
@@ -67,7 +75,14 @@ final class CredentialManagementInputBoundariesTest extends TestCase {
 	public function testAdministratorListingIncludesBothUserAndServiceCredentials(): void {
 		[$service] = $this->service($this->user(), true);
 		$user = $service->createForCurrentUser('User key', '', null, ['example:read'])->getCredential();
-		$technical = $service->createForService('service-one', 'Service key', '', '', null, ['example:read' => ['getEntries']])->getCredential();
+		$technical = $service->createForService(
+			'service-one',
+			'Service key',
+			'',
+			'',
+			null,
+			['example:read' => ['getEntries']]
+		)->getCredential();
 		self::assertTrue($service->isCurrentUserAdmin());
 		self::assertSame([$user, $technical], $service->listAllForAdmin());
 		self::assertSame([$user], $service->listForCurrentUser());
@@ -86,7 +101,12 @@ final class CredentialManagementInputBoundariesTest extends TestCase {
 		$user = $this->user();
 		$user->email = '';
 		[$service, $repository] = $this->service($user, false);
-		$credential = $service->createForCurrentUser('Expiring', '', time() + 3600, ['example:read'])->getCredential();
+		$credential = $service->createForCurrentUser(
+			'Expiring',
+			'',
+			time() + 3600,
+			['example:read']
+		)->getCredential();
 		self::assertSame('', $credential->getNotificationAddress());
 		self::assertSame($user->userid, $credential->getOwnerLogin());
 		self::assertCount(1, $repository->listAll());
@@ -94,9 +114,18 @@ final class CredentialManagementInputBoundariesTest extends TestCase {
 
 	public function testDuplicateAndWhitespaceServiceIdsAreNormalizedBeforePersisting(): void {
 		[$service] = $this->service($this->user(), false);
-		$credential = $service->createForCurrentUser(' Trimmed ', '', null, [
-			' example:write ', '', 'example:read', 'example:read', ' '
-		])->getCredential();
+		$credential = $service->createForCurrentUser(
+			' Trimmed ',
+			'',
+			null,
+			[
+				' example:write ',
+				'',
+				'example:read',
+				'example:read',
+				' '
+			]
+		)->getCredential();
 		self::assertSame('Trimmed', $credential->getLabel());
 		self::assertSame(['example:read', 'example:write'], $credential->getServiceIds());
 	}
@@ -127,7 +156,14 @@ final class CredentialManagementInputBoundariesTest extends TestCase {
 		foreach (["contact\r@example.invalid", str_repeat('a', 513)] as $address) {
 			try {
 				$admin = $this->service($this->user(), true)[0];
-				$admin->createForService('service-one', 'API key', $address, '', null, ['example:read' => ['getEntries']]);
+				$admin->createForService(
+					'service-one',
+					'API key',
+					$address,
+					'',
+					null,
+					['example:read' => ['getEntries']]
+				);
 				self::fail('Invalid notification address was accepted.');
 			} catch (InvalidArgumentException $exception) {
 				self::assertNotSame('', $exception->getMessage());
@@ -146,12 +182,27 @@ final class CredentialManagementInputBoundariesTest extends TestCase {
 	public function testTechnicalResourceConstraintsRequireTheServiceToDeclareAttributes(): void {
 		[$service, $repository] = $this->service($this->user(), true);
 		try {
-			$service->createForService('service-one', 'Technical', '', '', null, ['example:read' => ['getEntries']], [
-				'example:read' => ['getEntries' => [
-					'version' => 1,
-					'expression' => ['kind' => 'compare', 'attribute' => 'tenant', 'operator' => 'eq', 'value' => '42']
-				]]
-			]);
+			$service->createForService(
+				'service-one',
+				'Technical',
+				'',
+				'',
+				null,
+				['example:read' => ['getEntries']],
+				[
+					'example:read' => [
+						'getEntries' => [
+							'version' => 1,
+							'expression' => [
+								'kind' => 'compare',
+								'attribute' => 'tenant',
+								'operator' => 'eq',
+								'value' => '42'
+							]
+						]
+					]
+				]
+			);
 			self::fail('Undeclared service resource attributes must not be granted.');
 		} catch (InvalidArgumentException $exception) {
 			self::assertNotSame('', $exception->getMessage());
@@ -159,7 +210,9 @@ final class CredentialManagementInputBoundariesTest extends TestCase {
 		self::assertSame([], $repository->listAll());
 	}
 
-	/** @return array{CredentialManagementService,ManagementTestRepository} */
+	/**
+	 * @return array{CredentialManagementService,ManagementTestRepository}
+	 */
 	private function service(?User $user, bool $admin): array {
 		$repository = new ManagementTestRepository();
 		$authorization = $this->createStub(IAuthorizationService::class);
@@ -171,7 +224,10 @@ final class CredentialManagementInputBoundariesTest extends TestCase {
 			$repository,
 			new CredentialTokenService(),
 			new CredentialServiceCatalog(new ManagementTestClassMap([new ManagementTestProvider()])),
-			new CredentialSecretCipher(new ManagementTestConfiguration(), new ManagementTestConfigValueResolver())
+			new CredentialSecretCipher(
+				new ManagementTestConfiguration(),
+				new ManagementTestConfigValueResolver()
+			)
 		);
 		return [$service, $repository];
 	}

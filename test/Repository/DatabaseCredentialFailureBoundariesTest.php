@@ -8,10 +8,10 @@
  * Authorization and credential subjects follow existing shared contracts.
  *
  * Developed by Daniel Dahme
- * Licensed under GPL-3.0
+ * Licensed under GPL-3.0-or-later
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/keyharbor
  * https://github.com/ddbase3/KeyHarbor
  **********************************************************************/
 
@@ -94,7 +94,10 @@ final class DatabaseCredentialFailureBoundariesTest extends TestCase {
 					$repository->$method(str_repeat('a', 32), $timestamp);
 					self::fail('Expected invalid notification timestamp to be rejected.');
 				} catch (InvalidArgumentException $exception) {
-					self::assertSame('Credential query timestamps must be positive.', $exception->getMessage());
+					self::assertSame(
+						'Credential query timestamps must be positive.',
+						$exception->getMessage()
+					);
 				}
 			}
 		}
@@ -106,7 +109,15 @@ final class DatabaseCredentialFailureBoundariesTest extends TestCase {
 		foreach (['invalid', '2001', null, false] as $storedValue) {
 			$database = new RepositoryTestDatabase();
 			$database->scalarResponses[] = $storedValue;
-			self::assertFalse((new DatabaseCredentialRepository($database))->markExpiryNotified(str_repeat('a', 32), 2000));
+			self::assertFalse(
+				(new DatabaseCredentialRepository($database))->markExpiryNotified(
+					str_repeat(
+						'a',
+						32
+					),
+					2000
+				)
+			);
 		}
 	}
 
@@ -128,31 +139,65 @@ final class DatabaseCredentialFailureBoundariesTest extends TestCase {
 	private function databaseWithGrant(?string $operationsJson, ?string $constraintsJson): RepositoryTestDatabase {
 		$database = new RepositoryTestDatabase();
 		$database->singleResponses[] = $this->row();
-		$database->multiResponses[] = [[
-			'credential_id' => str_repeat('a', 32),
-			'service_id' => 'example:read',
-			'operations_json' => $operationsJson,
-			'constraints_json' => $constraintsJson
-		]];
+		$database->multiResponses[] = [
+			[
+				'credential_id' => str_repeat('a', 32),
+				'service_id' => 'example:read',
+				'operations_json' => $operationsJson,
+				'constraints_json' => $constraintsJson
+			]
+		];
 		return $database;
 	}
 
-	/** @return array<string,mixed> */
+	/**
+	 * @return array<string,mixed>
+	 */
 	private function row(): array {
 		return [
-			'id' => str_repeat('a', 32), 'public_id' => str_repeat('b', 20), 'owner_user_id' => '42',
-			'owner_userid' => 'demo', 'owner_name' => 'Demo User', 'notification_address' => '',
-			'notification_language' => 'en', 'label' => 'Demo key', 'secret_hash' => str_repeat('c', 64),
-			'hmac_enabled' => 0, 'secret_ciphertext' => null, 'secret_cipher_nonce' => null,
-			'created_at' => 1000, 'expires_at' => null, 'revoked_at' => null,
-			'warning_notified_at' => null, 'expiry_notified_at' => null
+			'id' => str_repeat('a', 32),
+			'public_id' => str_repeat('b', 20),
+			'owner_user_id' => '42',
+			'owner_userid' => 'demo',
+			'owner_name' => 'Demo User',
+			'notification_address' => '',
+			'notification_language' => 'en',
+			'label' => 'Demo key',
+			'secret_hash' => str_repeat('c', 64),
+			'hmac_enabled' => 0,
+			'secret_ciphertext' => null,
+			'secret_cipher_nonce' => null,
+			'created_at' => 1000,
+			'expires_at' => null,
+			'revoked_at' => null,
+			'warning_notified_at' => null,
+			'expiry_notified_at' => null
 		];
 	}
 
 	private function credential(): ApiCredential {
 		return new ApiCredential(
-			str_repeat('a', 32), str_repeat('b', 20), '42', 'demo', 'Demo User', '', 'en',
-			'Demo key', str_repeat('c', 64), false, null, null, 1000, null, null, null, null, ['example:read']
+			str_repeat('a', 32),
+			str_repeat('b', 20),
+			'42',
+			'demo',
+			'Demo User',
+			'',
+			'en',
+			'Demo key',
+			str_repeat(
+				'c',
+				64
+			),
+			false,
+			null,
+			null,
+			1000,
+			null,
+			null,
+			null,
+			null,
+			['example:read']
 		);
 	}
 }

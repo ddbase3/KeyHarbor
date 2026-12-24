@@ -8,10 +8,10 @@
  * Authorization and credential subjects follow existing shared contracts.
  *
  * Developed by Daniel Dahme
- * Licensed under GPL-3.0
+ * Licensed under GPL-3.0-or-later
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/keyharbor
  * https://github.com/ddbase3/KeyHarbor
  **********************************************************************/
 
@@ -29,12 +29,19 @@ final class KeyExpiringMessageTypeDefinition extends AbstractMessageTypeDefiniti
 
 	public function getDefaultVariants(): array {
 		return [
-			'en' => ['subject' => $this->getDefaultSubject(), 'body_text' => $this->getDefaultBodyText(),
-				'body_html' => $this->getDefaultBodyHtml(), 'fallback_flag' => true],
-			'de' => ['subject' => 'API-Schlüssel läuft bald ab: {{key_label}}',
+			'en' => [
+				'subject' => $this->getDefaultSubject(),
+				'body_text' => $this->getDefaultBodyText(),
+				'body_html' => $this->getDefaultBodyHtml(),
+				'fallback_flag' => true
+			],
+			'de' => [
+				'subject' => 'API-Schlüssel läuft bald ab: {{key_label}}',
 				'body_text' => "Hallo {{user_name}},\n\nder API-Schlüssel „{{key_label}}“ läuft am {{expires_at}} ab.\n\n"
 					. "Schlüssel: {{key_public_id}}\nDienste: {{service_labels}}\nSystem: {{system_name}}\n\nSchlüssel verwalten: {{manage_url}}\n",
-				'body_html' => '', 'fallback_flag' => false]
+				'body_html' => '',
+				'fallback_flag' => false
+			]
 		];
 	}
 
@@ -68,43 +75,77 @@ final class KeyExpiringMessageTypeDefinition extends AbstractMessageTypeDefiniti
 			[
 				'name' => 'user_name',
 				'label' => 'User name',
-				'description' => $this->translation->translate('Display', 'keyharbor_placeholders', 'user_name'),
+				'description' => $this->translation->translate(
+					'Display',
+					'keyharbor_placeholders',
+					'user_name'
+				),
 				'required' => true,
 				'example' => 'Jane Doe'
-			], [
+			],
+			[
 				'name' => 'key_label',
 				'label' => 'Credential label',
-				'description' => $this->translation->translate('Display', 'keyharbor_placeholders', 'key_label'),
+				'description' => $this->translation->translate(
+					'Display',
+					'keyharbor_placeholders',
+					'key_label'
+				),
 				'required' => true,
 				'example' => 'Reporting integration'
-			], [
+			],
+			[
 				'name' => 'key_public_id',
 				'label' => 'Credential public id',
-				'description' => $this->translation->translate('Display', 'keyharbor_placeholders', 'key_public_id'),
+				'description' => $this->translation->translate(
+					'Display',
+					'keyharbor_placeholders',
+					'key_public_id'
+				),
 				'required' => true,
 				'example' => '0123456789abcdef0123'
-			], [
+			],
+			[
 				'name' => 'expires_at',
 				'label' => 'Expiration time',
-				'description' => $this->translation->translate('Display', 'keyharbor_placeholders', 'expires_at'),
+				'description' => $this->translation->translate(
+					'Display',
+					'keyharbor_placeholders',
+					'expires_at'
+				),
 				'required' => true,
 				'example' => '2026-08-03 12:00:00 UTC'
-			], [
+			],
+			[
 				'name' => 'service_labels',
 				'label' => 'Granted services',
-				'description' => $this->translation->translate('Display', 'keyharbor_placeholders', 'service_labels'),
+				'description' => $this->translation->translate(
+					'Display',
+					'keyharbor_placeholders',
+					'service_labels'
+				),
 				'required' => true,
 				'example' => 'Report read, Report write'
-			], [
+			],
+			[
 				'name' => 'system_name',
 				'label' => 'System name',
-				'description' => $this->translation->translate('Display', 'keyharbor_placeholders', 'system_name'),
+				'description' => $this->translation->translate(
+					'Display',
+					'keyharbor_placeholders',
+					'system_name'
+				),
 				'required' => true,
 				'example' => 'ILIAS / BASE3'
-			], [
+			],
+			[
 				'name' => 'manage_url',
 				'label' => 'Management URL',
-				'description' => $this->translation->translate('Display', 'keyharbor_placeholders', 'manage_url'),
+				'description' => $this->translation->translate(
+					'Display',
+					'keyharbor_placeholders',
+					'manage_url'
+				),
 				'required' => true,
 				'example' => '/keymanagementdisplay.html'
 			]

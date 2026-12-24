@@ -8,10 +8,10 @@
  * Authorization and credential subjects follow existing shared contracts.
  *
  * Developed by Daniel Dahme
- * Licensed under GPL-3.0
+ * Licensed under GPL-3.0-or-later
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/keyharbor
  * https://github.com/ddbase3/KeyHarbor
  **********************************************************************/
 
@@ -39,7 +39,12 @@ final class AuthenticationTestConfiguration implements IConfiguration {
 	public function save(): void {}
 	public function getGroup(string $group, array $default = []): array { return $default; }
 	public function getValue(string $group, string $key, $default = null) {
-		return $group === 'keyharbor' && $key === 'hmac_master_key' ? base64_encode(str_repeat('h', 32)) : $default;
+		return $group === 'keyharbor' && $key === 'hmac_master_key' ? base64_encode(
+			str_repeat(
+				'h',
+				32
+			)
+		) : $default;
 	}
 	public function getString(string $group, string $key, string $default = ''): string { return $default; }
 	public function getInt(string $group, string $key, int $default = 0): int { return $default; }

@@ -8,10 +8,10 @@
  * Authorization and credential subjects follow existing shared contracts.
  *
  * Developed by Daniel Dahme
- * Licensed under GPL-3.0
+ * Licensed under GPL-3.0-or-later
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/keyharbor
  * https://github.com/ddbase3/KeyHarbor
  **********************************************************************/
 
@@ -45,9 +45,24 @@ final class DatabaseCredentialPersistenceIsolationTest extends TestCase {
 		$database = new RepositoryTestDatabase();
 		$repository = new DatabaseCredentialRepository($database);
 		$credential = new ApiCredential(
-			str_repeat('a', 32), str_repeat('b', 20), '42', "o'brien", "O'Brian", "test'o@example.test",
-			'en', "Example's key", str_repeat('c', 64), false, null, null,
-			1000, null, null, null, null, ['example:read']
+			str_repeat('a', 32),
+			str_repeat('b', 20),
+			'42',
+			"o'brien",
+			"O'Brian",
+			"test'o@example.test",
+			'en',
+			"Example's key",
+			str_repeat('c', 64),
+			false,
+			null,
+			null,
+			1000,
+			null,
+			null,
+			null,
+			null,
+			['example:read']
 		);
 		$repository->insert($credential);
 
@@ -65,8 +80,21 @@ final class DatabaseCredentialPersistenceIsolationTest extends TestCase {
 		$database = new RepositoryTestDatabase();
 		$database->singleResponses[] = $this->row($id, str_repeat('b', 20));
 		$database->multiResponses[] = [
-			['credential_id' => str_repeat('e', 32), 'service_id' => 'other:admin', 'operations_json' => null, 'constraints_json' => null],
-			['credential_id' => $id, 'service_id' => 'example:read', 'operations_json' => '["read"]', 'constraints_json' => null]
+			[
+				'credential_id' => str_repeat(
+					'e',
+					32
+				),
+				'service_id' => 'other:admin',
+				'operations_json' => null,
+				'constraints_json' => null
+			],
+			[
+				'credential_id' => $id,
+				'service_id' => 'example:read',
+				'operations_json' => '["read"]',
+				'constraints_json' => null
+			]
 		];
 		$credential = (new DatabaseCredentialRepository($database))->getById($id);
 
@@ -84,11 +112,45 @@ final class DatabaseCredentialPersistenceIsolationTest extends TestCase {
 			$this->row($firstId, str_repeat('b', 20)),
 			$this->row($secondId, str_repeat('e', 20))
 		];
-		$firstConstraint = ['getEntry' => ['version' => 1, 'expression' => ['kind' => 'eq', 'attribute' => 'owner', 'value' => '42']]];
-		$secondConstraint = ['deleteEntry' => ['version' => 1, 'expression' => ['kind' => 'eq', 'attribute' => 'owner', 'value' => '99']]];
+		$firstConstraint = [
+			'getEntry' => [
+				'version' => 1,
+				'expression' => [
+					'kind' => 'eq',
+					'attribute' => 'owner',
+					'value' => '42'
+				]
+			]
+		];
+		$secondConstraint = [
+			'deleteEntry' => [
+				'version' => 1,
+				'expression' => [
+					'kind' => 'eq',
+					'attribute' => 'owner',
+					'value' => '99'
+				]
+			]
+		];
 		$database->multiResponses[] = [
-			['credential_id' => $firstId, 'service_id' => 'example:read', 'operations_json' => '["getEntry"]', 'constraints_json' => json_encode($firstConstraint, JSON_THROW_ON_ERROR)],
-			['credential_id' => $secondId, 'service_id' => 'example:write', 'operations_json' => '["deleteEntry"]', 'constraints_json' => json_encode($secondConstraint, JSON_THROW_ON_ERROR)]
+			[
+				'credential_id' => $firstId,
+				'service_id' => 'example:read',
+				'operations_json' => '["getEntry"]',
+				'constraints_json' => json_encode(
+					$firstConstraint,
+					JSON_THROW_ON_ERROR
+				)
+			],
+			[
+				'credential_id' => $secondId,
+				'service_id' => 'example:write',
+				'operations_json' => '["deleteEntry"]',
+				'constraints_json' => json_encode(
+					$secondConstraint,
+					JSON_THROW_ON_ERROR
+				)
+			]
 		];
 		$loaded = (new DatabaseCredentialRepository($database))->listAll();
 
@@ -107,7 +169,12 @@ final class DatabaseCredentialPersistenceIsolationTest extends TestCase {
 		$row['revoked_at'] = 1500;
 		$database->singleResponses = [$row, ['id' => $id]];
 		$database->affectedRowsResult = 0;
-		$grant = ['credential_id' => $id, 'service_id' => 'example:read', 'operations_json' => null, 'constraints_json' => null];
+		$grant = [
+			'credential_id' => $id,
+			'service_id' => 'example:read',
+			'operations_json' => null,
+			'constraints_json' => null
+		];
 		$database->multiResponses = [[$grant], [$grant]];
 
 		try {
@@ -129,10 +196,14 @@ final class DatabaseCredentialPersistenceIsolationTest extends TestCase {
 		$row = $this->row($id, str_repeat('b', 20));
 		$row['expires_at'] = 1000;
 		$database->multiResponses[] = [$row];
-		$database->multiResponses[] = [[
-			'credential_id' => $id, 'service_id' => 'example:read',
-			'operations_json' => '["getEntry"]', 'constraints_json' => null
-		]];
+		$database->multiResponses[] = [
+			[
+				'credential_id' => $id,
+				'service_id' => 'example:read',
+				'operations_json' => '["getEntry"]',
+				'constraints_json' => null
+			]
+		];
 
 		$credentials = (new DatabaseCredentialRepository($database))->findExpired(1200);
 		self::assertCount(1, $credentials);
@@ -142,17 +213,30 @@ final class DatabaseCredentialPersistenceIsolationTest extends TestCase {
 		self::assertCount(2, $database->multiQueries);
 	}
 
-	/** @return array<string,mixed> */
+	/**
+	 * @return array<string,mixed>
+	 */
 	private function row(string $id, string $publicId): array {
 		return [
-			'id' => $id, 'public_id' => $publicId, 'owner_user_id' => '42',
-			'owner_userid' => 'demo', 'owner_name' => 'Demo',
-			'notification_address' => 'notify@example.test', 'notification_language' => 'en',
-			'label' => 'Example key', 'secret_hash' => str_repeat('c', 64),
-			'hmac_enabled' => 0, 'secret_ciphertext' => null, 'secret_cipher_nonce' => null,
-			'created_at' => 900, 'expires_at' => null, 'revoked_at' => null,
-			'warning_notified_at' => null, 'expiry_notified_at' => null,
-			'subject_type' => 'user', 'subject_id' => '42'
+			'id' => $id,
+			'public_id' => $publicId,
+			'owner_user_id' => '42',
+			'owner_userid' => 'demo',
+			'owner_name' => 'Demo',
+			'notification_address' => 'notify@example.test',
+			'notification_language' => 'en',
+			'label' => 'Example key',
+			'secret_hash' => str_repeat('c', 64),
+			'hmac_enabled' => 0,
+			'secret_ciphertext' => null,
+			'secret_cipher_nonce' => null,
+			'created_at' => 900,
+			'expires_at' => null,
+			'revoked_at' => null,
+			'warning_notified_at' => null,
+			'expiry_notified_at' => null,
+			'subject_type' => 'user',
+			'subject_id' => '42'
 		];
 	}
 }

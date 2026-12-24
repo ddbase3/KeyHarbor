@@ -8,10 +8,10 @@
  * Authorization and credential subjects follow existing shared contracts.
  *
  * Developed by Daniel Dahme
- * Licensed under GPL-3.0
+ * Licensed under GPL-3.0-or-later
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/keyharbor
  * https://github.com/ddbase3/KeyHarbor
  **********************************************************************/
 
@@ -29,7 +29,10 @@ final class CredentialTokenServiceEdgeCasesTest extends TestCase {
 		self::assertSame(1, preg_match('/^[a-f0-9]{32}$/', $generated->getCredentialId()));
 		self::assertSame(1, preg_match('/^[a-f0-9]{20}$/', $generated->getPublicId()));
 		self::assertSame(1, preg_match('/^[A-Za-z0-9_-]{43}$/', $generated->getSecret()));
-		self::assertSame('b3k_' . $generated->getPublicId() . '_' . $generated->getSecret(), $generated->getToken());
+		self::assertSame(
+			'b3k_' . $generated->getPublicId() . '_' . $generated->getSecret(),
+			$generated->getToken()
+		);
 		self::assertSame(hash('sha256', $generated->getSecret()), $generated->getSecretHash());
 	}
 
@@ -40,7 +43,18 @@ final class CredentialTokenServiceEdgeCasesTest extends TestCase {
 		$parsed = $service->parse(" \t" . $generated->getToken() . "\n");
 		self::assertNotNull($parsed);
 		self::assertSame($generated->getPublicId(), $parsed->getPublicId());
-		self::assertNull($service->parse(substr($generated->getToken(), 0, 15) . ' ' . substr($generated->getToken(), 15)));
+		self::assertNull(
+			$service->parse(
+				substr(
+					$generated->getToken(),
+					0,
+					15
+				) . ' ' . substr(
+					$generated->getToken(),
+					15
+				)
+			)
+		);
 	}
 
 	public function testTokenParsingRejectsWrongAlphabetLengthAndCase(): void {
@@ -84,7 +98,26 @@ final class CredentialTokenServiceEdgeCasesTest extends TestCase {
 
 	public function testGenerateForCredentialRejectsInvalidIdentifierValues(): void {
 		$service = new CredentialTokenService();
-		foreach (['', 'abc', str_repeat('A', 32), str_repeat('a', 31), str_repeat('a', 33), ' ' . str_repeat('a', 32)] as $id) {
+		foreach ([
+			'',
+			'abc',
+			str_repeat(
+				'A',
+				32
+			),
+			str_repeat(
+				'a',
+				31
+			),
+			str_repeat(
+				'a',
+				33
+			),
+			' ' . str_repeat(
+				'a',
+				32
+			)
+		] as $id) {
 			try {
 				$service->generateForCredential($id);
 				self::fail('Expected invalid credential identifier to be rejected.');

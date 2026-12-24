@@ -8,10 +8,10 @@
  * Authorization and credential subjects follow existing shared contracts.
  *
  * Developed by Daniel Dahme
- * Licensed under GPL-3.0
+ * Licensed under GPL-3.0-or-later
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/keyharbor
  * https://github.com/ddbase3/KeyHarbor
  **********************************************************************/
 
@@ -29,6 +29,9 @@ final class DuplicateCredentialServiceExceptionTest extends TestCase {
 		self::assertSame('example:read', $exception->getServiceId());
 		self::assertSame('firstprovider', $exception->getFirstProviderName());
 		self::assertSame('secondprovider', $exception->getSecondProviderName());
-		self::assertSame('Credential service id "example:read" is provided by both "firstprovider" and "secondprovider".', $exception->getMessage());
+		self::assertSame(
+			'Credential service id "example:read" is provided by both "firstprovider" and "secondprovider".',
+			$exception->getMessage()
+		);
 	}
 }

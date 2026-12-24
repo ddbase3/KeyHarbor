@@ -8,10 +8,10 @@
  * Authorization and credential subjects follow existing shared contracts.
  *
  * Developed by Daniel Dahme
- * Licensed under GPL-3.0
+ * Licensed under GPL-3.0-or-later
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/keyharbor
  * https://github.com/ddbase3/KeyHarbor
  **********************************************************************/
 
@@ -26,7 +26,10 @@ final class KeyExpirationTemplatesConsistencyTest extends TestCase {
 	use MessageTranslationFixture;
 
 	public function testBothMessageTypesExposeExactlyTheSameRequiredContextFields(): void {
-		foreach ([new KeyExpiredMessageTypeDefinition($this->translation()), new KeyExpiringMessageTypeDefinition($this->translation())] as $provider) {
+		foreach ([
+			new KeyExpiredMessageTypeDefinition($this->translation()),
+			new KeyExpiringMessageTypeDefinition($this->translation())
+		] as $provider) {
 			$schema = $provider->getSchema();
 			$placeholders = $provider->getPlaceholders();
 			$names = array_column($placeholders, 'name');
@@ -42,7 +45,10 @@ final class KeyExpirationTemplatesConsistencyTest extends TestCase {
 	}
 
 	public function testDefaultTemplatesUseEachDeclaredRequiredPlaceholder(): void {
-		foreach ([new KeyExpiredMessageTypeDefinition($this->translation()), new KeyExpiringMessageTypeDefinition($this->translation())] as $provider) {
+		foreach ([
+			new KeyExpiredMessageTypeDefinition($this->translation()),
+			new KeyExpiringMessageTypeDefinition($this->translation())
+		] as $provider) {
 			$templates = $provider->getDefaultSubject() . "\n" . $provider->getDefaultBodyText();
 			foreach ($provider->getSchema()['required'] as $name) {
 				self::assertStringContainsString('{{' . $name . '}}', $templates);
@@ -62,7 +68,10 @@ final class KeyExpirationTemplatesConsistencyTest extends TestCase {
 	}
 
 	public function testTemplatesDoNotExposeBearerTokensOrSecretFields(): void {
-		foreach ([new KeyExpiredMessageTypeDefinition($this->translation()), new KeyExpiringMessageTypeDefinition($this->translation())] as $provider) {
+		foreach ([
+			new KeyExpiredMessageTypeDefinition($this->translation()),
+			new KeyExpiringMessageTypeDefinition($this->translation())
+		] as $provider) {
 			$combined = $provider->getDefaultSubject() . $provider->getDefaultBodyText();
 			self::assertStringNotContainsString('{{secret}}', $combined);
 			self::assertStringNotContainsString('{{token}}', $combined);

@@ -8,10 +8,10 @@
  * Authorization and credential subjects follow existing shared contracts.
  *
  * Developed by Daniel Dahme
- * Licensed under GPL-3.0
+ * Licensed under GPL-3.0-or-later
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/keyharbor
  * https://github.com/ddbase3/KeyHarbor
  **********************************************************************/
 
@@ -34,7 +34,15 @@ final class DatabaseCredentialResourceConstraintsTest extends TestCase {
 		self::assertCount(2, $database->queries);
 		self::assertStringContainsString('constraints_json', $database->queries[1]);
 		self::assertStringContainsString("'example:read'", $database->queries[1]);
-		self::assertStringContainsString(addslashes(json_encode(['getEntry' => $constraint], JSON_THROW_ON_ERROR)), $database->queries[1]);
+		self::assertStringContainsString(
+			addslashes(
+				json_encode(
+					['getEntry' => $constraint],
+					JSON_THROW_ON_ERROR
+				)
+			),
+			$database->queries[1]
+		);
 	}
 
 	public function testInsertWithoutConstraintsPersistsNullNotAnImplicitGrant(): void {
@@ -46,7 +54,12 @@ final class DatabaseCredentialResourceConstraintsTest extends TestCase {
 	}
 
 	public function testLoadsConstraintsWithoutInterpretingThemAsAuthorization(): void {
-		$database = $this->databaseWithGrant(json_encode(['getEntry' => $this->constraint()], JSON_THROW_ON_ERROR));
+		$database = $this->databaseWithGrant(
+			json_encode(
+				['getEntry' => $this->constraint()],
+				JSON_THROW_ON_ERROR
+			)
+		);
 		$credential = (new DatabaseCredentialRepository($database))->getById(str_repeat('a', 32));
 
 		self::assertNotNull($credential);
@@ -95,13 +108,19 @@ final class DatabaseCredentialResourceConstraintsTest extends TestCase {
 				$repository->findExpired($timestamp);
 				self::fail('Expected invalid timestamp to be rejected.');
 			} catch (\InvalidArgumentException $exception) {
-				self::assertSame('Credential query timestamps must be positive.', $exception->getMessage());
+				self::assertSame(
+					'Credential query timestamps must be positive.',
+					$exception->getMessage()
+				);
 			}
 		}
 		self::assertSame([], $database->queries);
 	}
 
-	private function databaseWithGrant(?string $constraintsJson, ?string $operationsJson = '["getEntry"]'): RepositoryTestDatabase {
+	private function databaseWithGrant(
+		?string $constraintsJson,
+		?string $operationsJson = '["getEntry"]'
+	): RepositoryTestDatabase {
 		$database = new RepositoryTestDatabase();
 		$database->singleResponses[] = [
 			'id' => str_repeat('a', 32),
@@ -122,25 +141,53 @@ final class DatabaseCredentialResourceConstraintsTest extends TestCase {
 			'warning_notified_at' => null,
 			'expiry_notified_at' => null
 		];
-		$database->multiResponses[] = [[
-			'credential_id' => str_repeat('a', 32),
-			'service_id' => 'example:read',
-			'operations_json' => $operationsJson,
-			'constraints_json' => $constraintsJson
-		]];
+		$database->multiResponses[] = [
+			[
+				'credential_id' => str_repeat('a', 32),
+				'service_id' => 'example:read',
+				'operations_json' => $operationsJson,
+				'constraints_json' => $constraintsJson
+			]
+		];
 		return $database;
 	}
 
 	private function credential(array $constraints = []): ApiCredential {
 		return new ApiCredential(
-			str_repeat('a', 32), str_repeat('b', 20), '42', 'admin', 'Administrator', '', 'en',
-			'Automation key', str_repeat('c', 64), false, null, null, 1000, null, null, null, null,
-			['example:read'], null, ['example:read' => ['getEntry']], $constraints
+			str_repeat('a', 32),
+			str_repeat('b', 20),
+			'42',
+			'admin',
+			'Administrator',
+			'',
+			'en',
+			'Automation key',
+			str_repeat('c', 64),
+			false,
+			null,
+			null,
+			1000,
+			null,
+			null,
+			null,
+			null,
+			['example:read'],
+			null,
+			['example:read' => ['getEntry']],
+			$constraints
 		);
 	}
 
 	private function constraint(): array {
-		return ['version' => 1, 'expression' => ['kind' => 'compare', 'attribute' => 'tenant', 'operator' => 'eq', 'value' => '42']];
+		return [
+			'version' => 1,
+			'expression' => [
+				'kind' => 'compare',
+				'attribute' => 'tenant',
+				'operator' => 'eq',
+				'value' => '42'
+			]
+		];
 	}
 }
 

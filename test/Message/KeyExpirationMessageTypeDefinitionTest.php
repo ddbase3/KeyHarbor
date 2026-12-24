@@ -8,10 +8,10 @@
  * Authorization and credential subjects follow existing shared contracts.
  *
  * Developed by Daniel Dahme
- * Licensed under GPL-3.0
+ * Licensed under GPL-3.0-or-later
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/keyharbor
  * https://github.com/ddbase3/KeyHarbor
  **********************************************************************/
 
@@ -32,7 +32,15 @@ final class KeyExpirationMessageTypeDefinitionTest extends TestCase {
 		self::assertStringContainsString('{{key_label}}', $provider->getDefaultSubject());
 		self::assertSame('', $provider->getDefaultBodyHtml());
 		self::assertSame(
-			['user_name', 'key_label', 'key_public_id', 'expires_at', 'service_labels', 'system_name', 'manage_url'],
+			[
+				'user_name',
+				'key_label',
+				'key_public_id',
+				'expires_at',
+				'service_labels',
+				'system_name',
+				'manage_url'
+			],
 			array_column($provider->getPlaceholders(), 'name')
 		);
 	}

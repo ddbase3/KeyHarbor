@@ -8,10 +8,10 @@
  * Authorization and credential subjects follow existing shared contracts.
  *
  * Developed by Daniel Dahme
- * Licensed under GPL-3.0
+ * Licensed under GPL-3.0-or-later
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/keyharbor
  * https://github.com/ddbase3/KeyHarbor
  **********************************************************************/
 
@@ -41,7 +41,16 @@ final class AuthenticationTestProvider implements ICredentialServiceProvider {
 
 	public function getServices(): array {
 		return [
-			new CredentialServiceDefinition('example:read', 'Example read', '', ['getEntries', 'getEntry', 'deleteEntry']),
+			new CredentialServiceDefinition(
+				'example:read',
+				'Example read',
+				'',
+				[
+					'getEntries',
+					'getEntry',
+					'deleteEntry'
+				]
+			),
 			new CredentialServiceDefinition('example:write', 'Example write', '', ['deleteEntry'])
 		];
 	}

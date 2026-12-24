@@ -1,5 +1,20 @@
 <?php declare(strict_types=1);
 
+/***********************************************************************
+ * This file is part of KeyHarbor for BASE3 Framework.
+ *
+ * KeyHarbor manages durable API credentials for BASE3 applications.
+ * It provides secure credential lifecycle and encryption profiles.
+ * Authorization and credential subjects follow existing shared contracts.
+ *
+ * Developed by Daniel Dahme
+ * Licensed under GPL-3.0-or-later
+ * https://www.gnu.org/licenses/gpl-3.0.en.html
+ *
+ * https://base3.de/v/keyharbor
+ * https://github.com/ddbase3/KeyHarbor
+ **********************************************************************/
+
 namespace Base3\KeyHarbor\Test\Privacy;
 
 use Base3\CoreFoundation\Authorization\Api\IAuthorizationService;
@@ -25,14 +40,27 @@ final class KeyHarborPrivacyProviderTest extends TestCase {
 		$configuration->method('getString')->willReturn('instance');
 		$authorization = $this->createStub(IAuthorizationService::class);
 		$authorization->method('getDefaultAuthority')->willReturn('native');
-		return new KeyHarborPrivacyProvider($configuration, $authorization, $this->createStub(ITranslation::class),
-			$this->createStub(IUsermanager::class), new DatabaseCredentialRepository($db));
+		return new KeyHarborPrivacyProvider(
+			$configuration,
+			$authorization,
+			$this->createStub(ITranslation::class),
+			$this->createStub(IUsermanager::class),
+			new DatabaseCredentialRepository($db)
+		);
 	}
 
 	private function request(string $instance, PrivacyOperation $operation): PrivacyProviderRequest {
 		$actor = new SubjectReference('native', 'user', '42');
-		return new PrivacyProviderRequest(new PrivacyRequest('request', $actor,
-			new PrivacySubject('native', $instance, $actor), $operation), 'owner-operation', 1);
+		return new PrivacyProviderRequest(
+			new PrivacyRequest(
+				'request',
+				$actor,
+				new PrivacySubject('native', $instance, $actor),
+				$operation
+			),
+			'owner-operation',
+			1
+		);
 	}
 
 	public function testWrongInstanceFailsBeforeRepositoryRead(): void {
@@ -58,7 +86,15 @@ final class KeyHarborPrivacyProviderTest extends TestCase {
 		$first = str_repeat('a', 32);
 		$db->multiResponses[] = [
 			['id' => $first, 'subject_type' => 'user', 'label' => 'first', 'notification_language' => 'en'],
-			['id' => str_repeat('b', 32), 'subject_type' => 'user', 'label' => 'second', 'notification_language' => 'de']
+			[
+				'id' => str_repeat(
+					'b',
+					32
+				),
+				'subject_type' => 'user',
+				'label' => 'second',
+				'notification_language' => 'de'
+			]
 		];
 		$result = $this->provider($db)->execute($this->request('instance', PrivacyOperation::PORTABILITY));
 		self::assertSame(PrivacyOutcome::PARTIAL, $result->outcome);

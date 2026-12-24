@@ -8,10 +8,10 @@
  * Authorization and credential subjects follow existing shared contracts.
  *
  * Developed by Daniel Dahme
- * Licensed under GPL-3.0
+ * Licensed under GPL-3.0-or-later
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/keyharbor
  * https://github.com/ddbase3/KeyHarbor
  **********************************************************************/
 
@@ -24,19 +24,33 @@ use PHPUnit\Framework\TestCase;
 
 final class RepositoryTestDatabase implements IDatabase {
 
-	/** @var array<int,string> */
+	/**
+	 * @var array<int,string>
+	 */
 	public array $queries = [];
-	/** @var array<int,string> */
+	/**
+	 * @var array<int,string>
+	 */
 	public array $singleQueries = [];
-	/** @var array<int,array<string,mixed>|null> */
+	/**
+	 * @var array<int,array<string,mixed>|null>
+	 */
 	public array $singleResponses = [];
-	/** @var array<int,array<int,array<string,mixed>>> */
+	/**
+	 * @var array<int,array<int,array<string,mixed>>>
+	 */
 	public array $multiResponses = [];
-	/** @var array<int,string> */
+	/**
+	 * @var array<int,string>
+	 */
 	public array $multiQueries = [];
-	/** @var array<int,mixed> */
+	/**
+	 * @var array<int,mixed>
+	 */
 	public array $scalarResponses = [];
-	/** @var array<int,string> */
+	/**
+	 * @var array<int,string>
+	 */
 	public array $scalarQueries = [];
 	public int $beginCount = 0;
 	public int $commitCount = 0;

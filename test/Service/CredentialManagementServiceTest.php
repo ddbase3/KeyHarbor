@@ -8,10 +8,10 @@
  * Authorization and credential subjects follow existing shared contracts.
  *
  * Developed by Daniel Dahme
- * Licensed under GPL-3.0
+ * Licensed under GPL-3.0-or-later
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/keyharbor
  * https://github.com/ddbase3/KeyHarbor
  **********************************************************************/
 
@@ -74,7 +74,14 @@ final class CredentialManagementServiceTest extends TestCase {
 
 	public function testAdminCreatesEditsAndRotatesTechnicalCredentialWithoutUserImpersonation(): void {
 		[$service, $repository] = $this->createService(true);
-		$issued = $service->createForService('contourz', 'Contourz', 'admin@example.test', 'en', null, ['example:read' => ['getEntries']]);
+		$issued = $service->createForService(
+			'contourz',
+			'Contourz',
+			'admin@example.test',
+			'en',
+			null,
+			['example:read' => ['getEntries']]
+		);
 		$credential = $issued->getCredential();
 		self::assertSame('service', $credential->getSubject()->getType());
 		self::assertSame('contourz', $credential->getSubject()->getId());
@@ -84,11 +91,21 @@ final class CredentialManagementServiceTest extends TestCase {
 		self::assertFalse($credential->hasOperation('example:read', 'getEntry'));
 		self::assertCount(1, $service->listAllForAdmin());
 		self::assertSame([], $service->listForCurrentUser());
-		$updated = $service->updateServiceAsAdmin($credential->getId(), 'Contourz production', 'admin@example.test', 'de', null, ['example:read' => ['getEntry']]);
+		$updated = $service->updateServiceAsAdmin(
+			$credential->getId(),
+			'Contourz production',
+			'admin@example.test',
+			'de',
+			null,
+			['example:read' => ['getEntry']]
+		);
 		self::assertFalse($updated->hasOperation('example:read', 'getEntries'));
 		self::assertTrue($updated->hasOperation('example:read', 'getEntry'));
 		$rotated = $service->rotateServiceAsAdmin($credential->getId());
-		self::assertNotSame($issued->getGeneratedToken()->getToken(), $rotated->getGeneratedToken()->getToken());
+		self::assertNotSame(
+			$issued->getGeneratedToken()->getToken(),
+			$rotated->getGeneratedToken()->getToken()
+		);
 		self::assertSame('contourz', $rotated->getCredential()->getSubject()->getId());
 		self::assertFalse($rotated->getCredential()->hasOperation('example:read', 'getEntries'));
 		self::assertTrue($service->revokeAsAdmin($credential->getId())->isRevoked());
@@ -135,8 +152,19 @@ final class CredentialManagementServiceTest extends TestCase {
 
 	public function testEditingPersonalKeyDoesNotCopyAccountEmail(): void {
 		[$service] = $this->createService();
-		$key = $service->createForCurrentUser('Expiring', 'en', time() + 3600, ['example:read'])->getCredential();
-		$updated = $service->updateForCurrentUser($key->getId(), 'Updated', 'de', time() + 7200, ['example:read']);
+		$key = $service->createForCurrentUser(
+			'Expiring',
+			'en',
+			time() + 3600,
+			['example:read']
+		)->getCredential();
+		$updated = $service->updateForCurrentUser(
+			$key->getId(),
+			'Updated',
+			'de',
+			time() + 7200,
+			['example:read']
+		);
 		self::assertSame('', $updated->getNotificationAddress());
 		self::assertSame('de', $updated->getNotificationLanguage());
 	}
@@ -399,9 +427,16 @@ final class CredentialManagementServiceTest extends TestCase {
 
 	public function testOwningAdministratorCannotUseUserWorkflowOnServiceCredential(): void {
 		[$service, $repository] = $this->createService(true);
-		$credential = $service->createForService('contourz', 'Service key', '', 'en', null, [
-			'example:read' => ['getEntries']
-		])->getCredential();
+		$credential = $service->createForService(
+			'contourz',
+			'Service key',
+			'',
+			'en',
+			null,
+			[
+				'example:read' => ['getEntries']
+			]
+		)->getCredential();
 
 		try {
 			$service->rotateForCurrentUser($credential->getId());
@@ -414,9 +449,16 @@ final class CredentialManagementServiceTest extends TestCase {
 
 	public function testTechnicalCredentialOperationsAreDeduplicatedWithoutGrantExpansion(): void {
 		[$service] = $this->createService(true);
-		$credential = $service->createForService('contourz', 'Service key', '', 'en', null, [
-			'example:read' => ['getEntry', 'getEntries', 'getEntry']
-		])->getCredential();
+		$credential = $service->createForService(
+			'contourz',
+			'Service key',
+			'',
+			'en',
+			null,
+			[
+				'example:read' => ['getEntry', 'getEntries', 'getEntry']
+			]
+		)->getCredential();
 
 		self::assertCount(2, $credential->getOperationGrants()['example:read']);
 		self::assertTrue($credential->hasOperation('example:read', 'getEntry'));
@@ -428,9 +470,16 @@ final class CredentialManagementServiceTest extends TestCase {
 		[$service, $repository] = $this->createService(true);
 
 		try {
-			$service->createForService('contourz', 'Service key', '', 'en', null, [
-				'example:read' => []
-			]);
+			$service->createForService(
+				'contourz',
+				'Service key',
+				'',
+				'en',
+				null,
+				[
+					'example:read' => []
+				]
+			);
 			self::fail('Expected an empty technical operation grant to be rejected.');
 		} catch (InvalidArgumentException $exception) {
 			self::assertStringContainsString('at least one operation', $exception->getMessage());
@@ -440,15 +489,29 @@ final class CredentialManagementServiceTest extends TestCase {
 
 	public function testAdministratorCannotEditRevokedTechnicalCredential(): void {
 		[$service, $repository] = $this->createService(true);
-		$credential = $service->createForService('contourz', 'Service key', '', 'en', null, [
-			'example:read' => ['getEntries']
-		])->getCredential();
+		$credential = $service->createForService(
+			'contourz',
+			'Service key',
+			'',
+			'en',
+			null,
+			[
+				'example:read' => ['getEntries']
+			]
+		)->getCredential();
 		$revoked = $service->revokeAsAdmin($credential->getId());
 
 		try {
-			$service->updateServiceAsAdmin($credential->getId(), 'Changed', '', 'en', null, [
-				'example:read' => ['getEntry']
-			]);
+			$service->updateServiceAsAdmin(
+				$credential->getId(),
+				'Changed',
+				'',
+				'en',
+				null,
+				[
+					'example:read' => ['getEntry']
+				]
+			);
 			self::fail('Expected revoked technical credential editing to be rejected.');
 		} catch (CredentialManagementException $exception) {
 			self::assertSame(CredentialManagementException::REVOKED, $exception->getReason());
@@ -458,9 +521,16 @@ final class CredentialManagementServiceTest extends TestCase {
 
 	public function testAdministratorCannotRotateRevokedTechnicalCredential(): void {
 		[$service, $repository] = $this->createService(true);
-		$credential = $service->createForService('contourz', 'Service key', '', 'en', null, [
-			'example:read' => ['getEntries']
-		])->getCredential();
+		$credential = $service->createForService(
+			'contourz',
+			'Service key',
+			'',
+			'en',
+			null,
+			[
+				'example:read' => ['getEntries']
+			]
+		)->getCredential();
 		$revoked = $service->revokeAsAdmin($credential->getId());
 
 		try {
@@ -478,7 +548,11 @@ final class CredentialManagementServiceTest extends TestCase {
 		$repository->insert($original);
 
 		$updated = $service->updateForCurrentUser(
-			$original->getId(), 'Renewed key', '', time() + 7200, ['example:read']
+			$original->getId(),
+			'Renewed key',
+			'',
+			time() + 7200,
+			['example:read']
 		);
 
 		self::assertSame($original->getId(), $updated->getId());
@@ -495,7 +569,11 @@ final class CredentialManagementServiceTest extends TestCase {
 		$repository->insert($original);
 
 		$updated = $service->updateForCurrentUser(
-			$original->getId(), 'Renamed key', '', $original->getExpiresAt(), ['example:read']
+			$original->getId(),
+			'Renamed key',
+			'',
+			$original->getExpiresAt(),
+			['example:read']
 		);
 
 		self::assertSame($original->getWarningNotifiedAt(), $updated->getWarningNotifiedAt());
@@ -509,7 +587,11 @@ final class CredentialManagementServiceTest extends TestCase {
 		$repository->insert($original);
 
 		$updated = $service->updateForCurrentUser(
-			$original->getId(), 'Reduced grants', '', $original->getExpiresAt(), ['example:read']
+			$original->getId(),
+			'Reduced grants',
+			'',
+			$original->getExpiresAt(),
+			['example:read']
 		);
 
 		self::assertSame(['example:read'], $updated->getServiceIds());
@@ -521,12 +603,20 @@ final class CredentialManagementServiceTest extends TestCase {
 	public function testExpiredServiceCredentialCannotBeRotatedByAdministrator(): void {
 		[$service, $repository] = $this->createService(true);
 		$credential = $service->createForService(
-			'worker', 'Worker', '', '', null, ['example:read' => ['getEntries']]
+			'worker',
+			'Worker',
+			'',
+			'',
+			null,
+			['example:read' => ['getEntries']]
 		)->getCredential();
 		$expired = $credential->withManagementData(
-			$credential->getLabel(), $credential->getNotificationAddress(),
-			$credential->getNotificationLanguage(), time() - 60,
-			$credential->getServiceIds(), $credential->getOperationGrants()
+			$credential->getLabel(),
+			$credential->getNotificationAddress(),
+			$credential->getNotificationLanguage(),
+			time() - 60,
+			$credential->getServiceIds(),
+			$credential->getOperationGrants()
 		);
 		$repository->update($expired);
 
@@ -556,7 +646,12 @@ final class CredentialManagementServiceTest extends TestCase {
 
 		try {
 			$service->updateServiceAsAdmin(
-				str_repeat('f', 32), 'Missing', '', '', null, ['example:read' => ['getEntries']]
+				str_repeat('f', 32),
+				'Missing',
+				'',
+				'',
+				null,
+				['example:read' => ['getEntries']]
 			);
 			self::fail('Missing technical credentials must not be edited.');
 		} catch (CredentialManagementException $exception) {
@@ -571,9 +666,13 @@ final class CredentialManagementServiceTest extends TestCase {
 	private function createService(bool $admin = false, ?User $user = null): array {
 		$repository = new ManagementTestRepository();
 		$tokenService = new CredentialTokenService();
-		$catalog = new CredentialServiceCatalog(new ManagementTestClassMap([
-			new ManagementTestProvider()
-		]));
+		$catalog = new CredentialServiceCatalog(
+			new ManagementTestClassMap(
+				[
+					new ManagementTestProvider()
+				]
+			)
+		);
 		$authorization = $this->createStub(IAuthorizationService::class);
 		$authorization->method('getDefaultAuthority')->willReturn('ilias');
 		$authorization->method('decide')->willReturn($admin ? AuthorizationDecision::allow() : AuthorizationDecision::deny());
@@ -601,7 +700,9 @@ final class CredentialManagementServiceTest extends TestCase {
 		return $user;
 	}
 
-	/** @param array<int,string> $serviceIds */
+	/**
+	 * @param array<int,string> $serviceIds
+	 */
 	private function credential(array $serviceIds, string $ownerUserId = '42'): ApiCredential {
 		return new ApiCredential(
 			str_repeat('a', 32),

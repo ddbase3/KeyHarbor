@@ -8,10 +8,10 @@
  * Authorization and credential subjects follow existing shared contracts.
  *
  * Developed by Daniel Dahme
- * Licensed under GPL-3.0
+ * Licensed under GPL-3.0-or-later
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/keyharbor
  * https://github.com/ddbase3/KeyHarbor
  **********************************************************************/
 
@@ -57,16 +57,24 @@ final class KeyHarborPluginFactoryWiringTest extends TestCase {
 			IAuthorizationService::class => $this->createStub(IAuthorizationService::class)
 		];
 		$container = $this->createStub(IContainer::class);
-		$container->method('set')->willReturnCallback(static function(string $name, mixed $definition, int $flags) use (&$registrations, $container): IContainer {
+		$container->method('set')->willReturnCallback(
+			static function(
+				string $name,
+				mixed $definition,
+				int $flags
+			) use (&$registrations, $container): IContainer {
 			$registrations[$name] = [$definition, $flags];
 			return $container;
-		});
-		$container->method('get')->willReturnCallback(static function(string $name) use (&$instances): mixed {
+		}
+		);
+		$container->method('get')->willReturnCallback(
+			static function(string $name) use (&$instances): mixed {
 			if (!array_key_exists($name, $instances)) {
 				throw new \RuntimeException('Unregistered factory dependency: ' . $name);
 			}
 			return $instances[$name];
-		});
+		}
+		);
 		$plugin = new KeyHarborPlugin($container);
 		$plugin->init();
 
@@ -84,12 +92,33 @@ final class KeyHarborPluginFactoryWiringTest extends TestCase {
 		self::assertInstanceOf(CredentialSecretCipher::class, $instances[CredentialSecretCipher::class]);
 		self::assertInstanceOf(DatabaseCredentialRepository::class, $instances[ICredentialRepository::class]);
 		self::assertInstanceOf(CredentialServiceCatalog::class, $instances[CredentialServiceCatalog::class]);
-		self::assertInstanceOf(CredentialManagementService::class, $instances[CredentialManagementService::class]);
+		self::assertInstanceOf(
+			CredentialManagementService::class,
+			$instances[CredentialManagementService::class]
+		);
 		self::assertInstanceOf(ApiCredentialService::class, $instances[IApiCredentialService::class]);
 		self::assertInstanceOf(EncryptionProfileService::class, $instances[EncryptionProfileService::class]);
-		self::assertSame([IApiCredentialService::class, IContainer::ALIAS], $registrations[ICredentialAccess::class]);
-		self::assertSame([IApiCredentialService::class, IContainer::ALIAS], $registrations[ICredentialOperationAccess::class]);
-		self::assertSame([EncryptionProfileService::class, IContainer::ALIAS], $registrations[IEncryptionProfileService::class]);
+		self::assertSame(
+			[
+				IApiCredentialService::class,
+				IContainer::ALIAS
+			],
+			$registrations[ICredentialAccess::class]
+		);
+		self::assertSame(
+			[
+				IApiCredentialService::class,
+				IContainer::ALIAS
+			],
+			$registrations[ICredentialOperationAccess::class]
+		);
+		self::assertSame(
+			[
+				EncryptionProfileService::class,
+				IContainer::ALIAS
+			],
+			$registrations[IEncryptionProfileService::class]
+		);
 		self::assertSame([$plugin, IContainer::SHARED], $registrations[KeyHarborPlugin::getName()]);
 	}
 }

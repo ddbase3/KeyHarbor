@@ -8,10 +8,10 @@
  * Authorization and credential subjects follow existing shared contracts.
  *
  * Developed by Daniel Dahme
- * Licensed under GPL-3.0
+ * Licensed under GPL-3.0-or-later
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/keyharbor
  * https://github.com/ddbase3/KeyHarbor
  **********************************************************************/
 
@@ -25,7 +25,10 @@ use PHPUnit\Framework\TestCase;
 final class CredentialSecretCipherEdgeCasesTest extends TestCase {
 
 	public function testRejectsEmptySecretBeforeAccessingMasterKey(): void {
-		$cipher = new CredentialSecretCipher(new CipherTestConfiguration(null), new CipherTestConfigValueResolver());
+		$cipher = new CredentialSecretCipher(
+			new CipherTestConfiguration(null),
+			new CipherTestConfigValueResolver()
+		);
 
 		$this->expectException(InvalidArgumentException::class);
 		$cipher->encrypt('');
@@ -62,7 +65,22 @@ final class CredentialSecretCipherEdgeCasesTest extends TestCase {
 		$cipher = $this->cipher('a');
 		$valid = $cipher->encrypt('secret');
 
-		foreach (['', '%%%%', base64_encode(str_repeat('b', 23)), base64_encode(str_repeat('b', 25))] as $nonce) {
+		foreach ([
+			'',
+			'%%%%',
+			base64_encode(
+				str_repeat(
+					'b',
+					23
+				)
+			),
+			base64_encode(
+				str_repeat(
+					'b',
+					25
+				)
+			)
+		] as $nonce) {
 			try {
 				$cipher->decrypt($valid->getCiphertext(), $nonce);
 				self::fail('Expected invalid nonce to be rejected.');
@@ -96,10 +114,15 @@ final class CredentialSecretCipherEdgeCasesTest extends TestCase {
 
 	public function testFileModeConfigurationUsesConfigValueResolver(): void {
 		$resolver = new CipherTestConfigValueResolver(base64_encode(str_repeat('f', 32)));
-		$cipher = new CredentialSecretCipher(new CipherTestConfiguration([
-			'mode' => 'file',
-			'path' => '/keys/not-accessed-by-test'
-		]), $resolver);
+		$cipher = new CredentialSecretCipher(
+			new CipherTestConfiguration(
+				[
+					'mode' => 'file',
+					'path' => '/keys/not-accessed-by-test'
+				]
+			),
+			$resolver
+		);
 		$encrypted = $cipher->encrypt('secret');
 
 		self::assertSame('secret', $cipher->decrypt($encrypted->getCiphertext(), $encrypted->getNonce()));
@@ -113,17 +136,29 @@ final class CredentialSecretCipherEdgeCasesTest extends TestCase {
 		);
 		$encrypted = $cipher->encrypt('binary' . "\0" . 'payload');
 
-		self::assertSame('binary' . "\0" . 'payload', $cipher->decrypt($encrypted->getCiphertext(), $encrypted->getNonce()));
+		self::assertSame(
+			'binary' . "\0" . 'payload',
+			$cipher->decrypt(
+				$encrypted->getCiphertext(),
+				$encrypted->getNonce()
+			)
+		);
 	}
 
 	public function testRejectsUnsupportedMasterKeyTypes(): void {
 		foreach ([null, 42, true, new \stdClass()] as $definition) {
-			$cipher = new CredentialSecretCipher(new CipherTestConfiguration($definition), new CipherTestConfigValueResolver());
+			$cipher = new CredentialSecretCipher(
+				new CipherTestConfiguration($definition),
+				new CipherTestConfigValueResolver()
+			);
 			try {
 				$cipher->encrypt('secret');
 				self::fail('Expected unsupported master key configuration to be rejected.');
 			} catch (CredentialHmacConfigurationException $exception) {
-				self::assertStringContainsString('base64 string or an env/file', $exception->getMessage());
+				self::assertStringContainsString(
+					'base64 string or an env/file',
+					$exception->getMessage()
+				);
 			}
 		}
 	}

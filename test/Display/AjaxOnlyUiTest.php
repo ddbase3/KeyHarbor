@@ -8,10 +8,10 @@
  * Authorization and credential subjects follow existing shared contracts.
  *
  * Developed by Daniel Dahme
- * Licensed under GPL-3.0
+ * Licensed under GPL-3.0-or-later
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/keyharbor
  * https://github.com/ddbase3/KeyHarbor
  **********************************************************************/
 
@@ -27,15 +27,60 @@ final class AjaxOnlyUiTest extends TestCase {
 		$javascript = $template;
 		preg_match_all('/\bt\(\x27([a-z0-9_]+)\x27/', $javascript, $jsKeys);
 		preg_match_all('/\$t\(\x27([a-z0-9_]+)\x27/', $template, $templateKeys);
-		$keys = array_unique(array_filter(array_merge($jsKeys[1], $templateKeys[1]), fn(string $key): bool => !in_array($key, ['error_', 'status_'], true)));
-		$keys = array_unique(array_merge($keys, [
-			'status_active', 'status_expired', 'status_revoked', 'status_all', 'title', 'lead',
-			'service_page_title', 'service_page_lead', 'edit_service_title', 'service_created', 'service_updated',
-			'rotate_service', 'revoke', 'delete', 'service_confirm_rotate', 'confirm_delete', 'confirm_revoke',
-			'service_rotated', 'revoked_success', 'deleted_success', 'error_access_denied', 'error_not_authenticated',
-			'cs_grid_searchPlaceholder', 'cs_grid_reset', 'cs_grid_clearFilters', 'cs_grid_columns', 'cs_grid_resetColumns',
-			'cs_grid_autoRefreshDenied', 'cs_grid_loadedAllRecords', 'cs_grid_loadedOfRecords', 'cs_dialog_close'
-		]));
+		$keys = array_unique(
+			array_filter(
+				array_merge(
+					$jsKeys[1],
+					$templateKeys[1]
+				),
+				fn(string $key): bool => !in_array(
+					$key,
+					[
+						'error_',
+						'status_'
+					],
+					true
+				)
+			)
+		);
+		$keys = array_unique(
+			array_merge(
+				$keys,
+				[
+					'status_active',
+					'status_expired',
+					'status_revoked',
+					'status_all',
+					'title',
+					'lead',
+					'service_page_title',
+					'service_page_lead',
+					'edit_service_title',
+					'service_created',
+					'service_updated',
+					'rotate_service',
+					'revoke',
+					'delete',
+					'service_confirm_rotate',
+					'confirm_delete',
+					'confirm_revoke',
+					'service_rotated',
+					'revoked_success',
+					'deleted_success',
+					'error_access_denied',
+					'error_not_authenticated',
+					'cs_grid_searchPlaceholder',
+					'cs_grid_reset',
+					'cs_grid_clearFilters',
+					'cs_grid_columns',
+					'cs_grid_resetColumns',
+					'cs_grid_autoRefreshDenied',
+					'cs_grid_loadedAllRecords',
+					'cs_grid_loadedOfRecords',
+					'cs_dialog_close'
+				]
+			)
+		);
 		$files = glob($pluginRoot . '/lang/Display/*.ini');
 		self::assertCount(12, $files);
 		foreach ($files as $file) {
@@ -52,17 +97,19 @@ final class AjaxOnlyUiTest extends TestCase {
 		$pluginRoot = dirname(__DIR__, 2);
 		foreach (glob($pluginRoot . '/lang/Display/*.ini') as $file) {
 			$translations = parse_ini_file($file, true, INI_SCANNER_RAW)['keyharbor_admin_display'];
-			$renderer = new AdminTemplateRenderFixture([
-				'error' => '',
-				'translations' => $translations,
-				'service' => '/index.php?name=keyharboradmindisplay',
-				'cssUrl' => '/assets/keyharbor.css',
-				'gridCssUrl' => '/assets/modulargrid.css',
-				'gridJsUrl' => '/assets/modulargrid/index.js',
-				'dialogCssUrl' => '/assets/modulardialog.css',
-				'dialogJsUrl' => '/assets/modulardialog/index.js',
-				'serviceOnly' => false
-			]);
+			$renderer = new AdminTemplateRenderFixture(
+				[
+					'error' => '',
+					'translations' => $translations,
+					'service' => '/index.php?name=keyharboradmindisplay',
+					'cssUrl' => '/assets/keyharbor.css',
+					'gridCssUrl' => '/assets/modulargrid.css',
+					'gridJsUrl' => '/assets/modulargrid/index.js',
+					'dialogCssUrl' => '/assets/modulardialog.css',
+					'dialogJsUrl' => '/assets/modulardialog/index.js',
+					'serviceOnly' => false
+				]
+			);
 			$html = $renderer->render($pluginRoot . '/tpl/Display/KeyHarborAdminDisplay.php');
 			self::assertStringContainsString('data-service-editor-content', $html, basename($file));
 			self::assertStringContainsString('data-service-token-content', $html, basename($file));
@@ -89,19 +136,38 @@ final class AjaxOnlyUiTest extends TestCase {
 
 	public function testEveryDialogUsesClientStackInsteadOfNativeDialogMarkup(): void {
 		$root = dirname(__DIR__, 2);
-		$manifest = json_decode((string)file_get_contents($root . '/base3.json'), true, 512, JSON_THROW_ON_ERROR);
+		$manifest = json_decode(
+			(string)file_get_contents($root . '/base3.json'),
+			true,
+			512,
+			JSON_THROW_ON_ERROR
+		);
 		self::assertArrayHasKey('ClientStack', $manifest['dependencies']);
-		foreach (['KeyManagementDisplay', 'KeyHarborAdminDisplay', 'EncryptionProfilesDisplay'] as $displayName) {
+		foreach ([
+			'KeyManagementDisplay',
+			'KeyHarborAdminDisplay',
+			'EncryptionProfilesDisplay'
+		] as $displayName) {
 			$display = (string)file_get_contents($root . '/src/Display/' . $displayName . '.php');
 			$template = (string)file_get_contents($root . '/tpl/Display/' . $displayName . '.php');
-			self::assertStringContainsString('plugin/ClientStack/assets/modulardialog/styles/modulardialog.css', $display);
+			self::assertStringContainsString(
+				'plugin/ClientStack/assets/modulardialog/styles/modulardialog.css',
+				$display
+			);
 			self::assertStringContainsString('plugin/ClientStack/assets/modulardialog/index.js', $display);
 			self::assertStringContainsString('data-dialog-url=', $template);
 			self::assertStringNotContainsString('<dialog', $template);
 		}
-		foreach (['tpl/Display/KeyManagementDisplay.php', 'tpl/Display/KeyHarborAdminDisplay.php', 'tpl/Display/EncryptionProfilesDisplay.php'] as $scriptPath) {
+		foreach ([
+			'tpl/Display/KeyManagementDisplay.php',
+			'tpl/Display/KeyHarborAdminDisplay.php',
+			'tpl/Display/EncryptionProfilesDisplay.php'
+		] as $scriptPath) {
 			$script = (string)file_get_contents($root . '/' . $scriptPath);
-			self::assertStringContainsString('await import(new URL(root.dataset.dialogUrl, document.baseURI).href)', $script);
+			self::assertStringContainsString(
+				'await import(new URL(root.dataset.dialogUrl, document.baseURI).href)',
+				$script
+			);
 			self::assertStringContainsString('createStandardDialog(', $script);
 			self::assertStringNotContainsString('.showModal(', $script);
 		}
@@ -117,7 +183,10 @@ final class AjaxOnlyUiTest extends TestCase {
 
 		$this->assertStringContainsString("confirmAction(row, 'delete')", $userScript);
 		$this->assertStringContainsString("confirmAction(row, 'delete')", $adminScript);
-		$this->assertStringContainsString('mutate({ mode, credential_id: row.id }, messages[mode])', $userScript);
+		$this->assertStringContainsString(
+			'mutate({ mode, credential_id: row.id }, messages[mode])',
+			$userScript
+		);
 		$this->assertStringContainsString('mutate({ mode, credential_id: row.id }, message)', $adminScript);
 	}
 
@@ -133,8 +202,14 @@ final class AjaxOnlyUiTest extends TestCase {
 		$this->assertStringNotContainsString('<script src=', $userTemplate);
 		$this->assertStringNotContainsString('assets/keyharbor/keyharboradmin.js', $adminDisplay);
 		$adminTemplate = (string)file_get_contents($pluginRoot . '/tpl/Display/KeyHarborAdminDisplay.php');
-		$this->assertStringContainsString('document.getElementById(<?php echo json_encode($id,', $adminTemplate);
-		$this->assertStringNotContainsString("document.querySelectorAll('[data-keyharbor-admin]')", $adminTemplate);
+		$this->assertStringContainsString(
+			'document.getElementById(<?php echo json_encode($id,',
+			$adminTemplate
+		);
+		$this->assertStringNotContainsString(
+			"document.querySelectorAll('[data-keyharbor-admin]')",
+			$adminTemplate
+		);
 		$this->assertStringNotContainsString('<script src=', $adminTemplate);
 		$this->assertStringNotContainsString('-v061.js', $userDisplay . $adminDisplay);
 	}
@@ -224,7 +299,10 @@ final class AjaxOnlyUiTest extends TestCase {
 		$style = (string)file_get_contents($root . '/assets/keyharbor/keyharbor.css');
 		self::assertStringContainsString("grid-template-columns: repeat(2, minmax(0, 1fr));", $style);
 		self::assertStringContainsString("@media (max-width: 620px)", $style);
-		self::assertStringContainsString('@media (max-width: 620px) { .keyharbor-credential-form fieldset { grid-template-columns: minmax(0, 1fr); } }', $style);
+		self::assertStringContainsString(
+			'@media (max-width: 620px) { .keyharbor-credential-form fieldset { grid-template-columns: minmax(0, 1fr); } }',
+			$style
+		);
 	}
 
 	public function testEncryptionManagementUsesExactlyOneDedicatedDisplay(): void {
@@ -238,5 +316,7 @@ final class AjaxOnlyUiTest extends TestCase {
 	}
 }
 
-/** Minimal template fixture: templates are rendered by IMvcView in production. */
+/**
+ * Minimal template fixture: templates are rendered by IMvcView in production.
+ */
 require_once __DIR__ . '/AdminTemplateRenderFixture.php';
