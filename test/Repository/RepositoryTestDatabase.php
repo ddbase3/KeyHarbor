@@ -58,6 +58,8 @@ final class RepositoryTestDatabase implements IDatabase {
 	public int $affectedRowsCount = 0;
 	public int $affectedRowsResult = 1;
 	private bool $connected = false;
+	public function withConnectionScope(callable $work): mixed { return $work(); }
+
 
 	public function connect(): void {
 		$this->connected = true;

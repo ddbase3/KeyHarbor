@@ -29,6 +29,8 @@ final class MigrationTestDatabase implements IDatabase {
 	 */
 	public array $queries = [];
 	private bool $connected = false;
+	public function withConnectionScope(callable $work): mixed { return $work(); }
+
 
 	public function connect(): void {
 		$this->connected = true;
